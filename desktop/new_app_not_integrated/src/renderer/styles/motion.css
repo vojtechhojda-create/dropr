@@ -1,0 +1,37 @@
+/* Jemné animace – krátké a nenápadné */
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.35; transform: scale(0.7); }
+}
+
+.view { animation: view-in 200ms var(--ease); }
+.pulse { animation: pulse 1.4s ease-in-out infinite; }
+.pair-progress i { transition: transform 1s linear; }
+
+/* Šířka panelu (při tažení myší bez animace, aby šla ruka s okrajem) */
+.app { transition: grid-template-columns 200ms var(--ease); }
+.drag-strip { transition: left 200ms var(--ease); }
+.resizer { transition: left 200ms var(--ease); }
+.app.resizing, .app.resizing .drag-strip, .app.resizing .resizer { transition: none; }
+
+.nav-btn, .icon-btn, .pill-btn, .row, .segmented button, .title-input {
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.nav-btn:active, .icon-btn:active, .pill-btn:active { transform: scale(0.98); }
+.resizer::after { transition: background-color 140ms ease; }
+.swatch { transition: transform 120ms ease; }
+input[type="radio"] { transition: border-color 140ms ease; }
+
+input.switch { transition: background-color 160ms ease; }
+input.switch::after { transition: left 160ms ease, background-color 160ms ease; }
+
+/* Vypnuté animace (z nastavení nebo ze systému) */
+.no-motion *, .no-motion *::before, .no-motion *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

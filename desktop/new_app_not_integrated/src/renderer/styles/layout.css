@@ -1,0 +1,54 @@
+/* Základ je barvy panelu; hlavní pole má zaoblené levé rohy,
+   takže panel se u horního a spodního okraje plynule rozšiřuje doprava */
+.app {
+  --sw: min(var(--sidebar-w), 45vw);   /* panel nikdy nezabere víc než 45 % okna */
+  position: relative;
+  height: 100vh;
+  display: grid;
+  grid-template-columns: var(--sw) 1fr;
+  background: var(--surface);
+}
+.app.collapsed { --sw: var(--rail-w); }
+
+/* Pruh pro přesouvání okna */
+.drag-strip {
+  position: absolute;
+  top: 0;
+  left: var(--sw);
+  right: 0;
+  height: var(--titlebar-h);
+  -webkit-app-region: drag;
+  z-index: 2;
+}
+
+/* Tažení za pravý okraj panelu */
+.resizer {
+  position: absolute;
+  top: var(--titlebar-h);
+  bottom: 0;
+  left: calc(var(--sw) - 4px);
+  width: 8px;
+  cursor: col-resize;
+  z-index: 4;
+}
+.resizer::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: transparent;
+}
+.resizer:hover::after, .app.resizing .resizer::after { background: var(--accent); opacity: 0.7; }
+.app.collapsed .resizer { display: none; }
+.app.resizing { cursor: col-resize; }
+
+/* HLAVNÍ POLE */
+.content {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  container-type: inline-size;   /* stránky se přizpůsobí šířce hlavního pole */
+  background: var(--bg);
+  border-radius: var(--radius-panel) 0 0 var(--radius-panel);
+}

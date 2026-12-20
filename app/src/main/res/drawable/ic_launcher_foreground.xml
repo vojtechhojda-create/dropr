@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Dropr Orbital Handshake: outer emerald portal arc -->
+    <path
+        android:pathData="M33.93,68.05 A24.50,24.50 0 0,1 64.35,31.80"
+        android:strokeColor="#22E07A"
+        android:strokeWidth="7.0"
+        android:strokeLineCap="round" />
+    <!-- Dropr Orbital Handshake: outer mint-white portal arc -->
+    <path
+        android:pathData="M74.07,39.95 A24.50,24.50 0 0,1 43.65,76.20"
+        android:strokeColor="#E4FFF0"
+        android:strokeWidth="7.0"
+        android:strokeLineCap="round" />
+    <!-- Inner counter-balanced mint-white arc -->
+    <path
+        android:pathData="M43.35,61.46 A13.00,13.00 0 0,1 59.49,42.22"
+        android:strokeColor="#E4FFF0"
+        android:strokeWidth="6.0"
+        android:strokeLineCap="round" />
+    <!-- Inner counter-balanced emerald arc -->
+    <path
+        android:pathData="M64.65,46.54 A13.00,13.00 0 0,1 48.51,65.78"
+        android:strokeColor="#22E07A"
+        android:strokeWidth="6.0"
+        android:strokeLineCap="round" />
+</vector>

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dropr</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/sidebar.css">
+  <link rel="stylesheet" href="styles/views.css">
+  <link rel="stylesheet" href="styles/motion.css">
+  <script src="js/store.js"></script>
+  <script src="js/theme.js"></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="drag-strip"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Postranní panel">
+      <div class="sidebar-head">
+        <div class="brand">
+          <img class="logo" src="icon.svg" alt="" draggable="false">
+          <span class="brand-name">Dropr</span>
+        </div>
+        <button class="icon-btn" id="sidebar-toggle" type="button" title="Sbalit panel (Ctrl+B)" aria-label="Sbalit panel" aria-expanded="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-body">
+        <div class="sidebar-scroll">
+          <div class="section-title">Zařízení</div>
+          <nav class="devices" id="devices" aria-label="Zařízení">
+            <button class="nav-btn" id="device-btn" type="button" data-view="device">
+              <span class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><i class="status-dot online"></i></span>
+              <span class="nav-text"><b>Pixel 8</b><small>Připojeno</small></span>
+            </button>
+          </nav>
+          <p class="devices-empty hidden" id="devices-empty">Žádné zařízení</p>
+
+          <div class="nearby-group">
+            <div class="section-title">Poblíž</div>
+            <nav class="devices" id="nearby" aria-label="Zařízení poblíž"></nav>
+            <p class="devices-empty hidden" id="nearby-empty">Nikdo poblíž</p>
+          </div>
+        </div>
+
+        <button class="nav-btn settings" id="settings-btn" type="button" data-view="settings" title="Nastavení (Ctrl+,)">
+          <span class="icon-wrap">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          </span>
+          <span class="nav-text"><b>Nastavení</b></span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Změnit šířku panelu" title="Táhni pro změnu šířky, dvojklik = výchozí"></div>
+
+    <main class="content">
+      <!-- ZAŘÍZENÍ -->
+      <section class="view hidden" id="view-device">
+        <div class="page device">
+          <aside class="device-phone" aria-hidden="true">
+            <div class="phone">
+              <span class="phone-cam"></span>
+              <div class="phone-screen">
+                <img src="icon.svg" alt="" draggable="false">
+                <b>Dropr</b>
+                <span class="phone-chip"><i class="dot"></i>Připojeno</span>
+              </div>
+            </div>
+          </aside>
+
+          <div class="device-main">
+            <header class="view-head">
+              <h1><input class="title-input" id="device-title" type="text" value="Pixel 8" maxlength="30" spellcheck="false" aria-label="Název zařízení" title="Klikni a přepiš název"></h1>
+              <p id="device-status">Připojeno · Wi-Fi 5 GHz</p>
+              <p class="hint">Klikni na název pro přejmenování</p>
+            </header>
+
+            <section class="group">
+              <h2>Informace</h2>
+              <div class="rows">
+                <div class="row"><span class="row-text"><b>Stav</b></span><span class="value">Připojeno</span></div>
+                <div class="row"><span class="row-text"><b>Systém</b></span><span class="value">Android 15</span></div>
+                <div class="row"><span class="row-text"><b>Připojení</b></span><span class="value">Wi-Fi 5 GHz</span></div>
+                <div class="row"><span class="row-text"><b>Naposledy aktivní</b></span><span class="value">právě teď</span></div>
+              </div>
+            </section>
+
+            <section class="group">
+              <h2>Jak důvěřovat tomuto zařízení</h2>
+              <div class="rows choice" role="radiogroup" aria-label="Důvěra">
+                <label class="row">
+                  <input type="radio" name="trust" value="trust">
+                  <span class="row-text"><b>Důvěřovat</b><small>Soubory se přijmou automaticky</small></span>
+                </label>
+                <label class="row">
+                  <input type="radio" name="trust" value="ask">
+                  <span class="row-text"><b>Ptát se vždy</b><small>Každý přenos je potřeba potvrdit</small></span>
+                </label>
+                <label class="row">
+                  <input type="radio" name="trust" value="block">
+                  <span class="row-text"><b>Blokovat</b><small>Zařízení nebude moct nic posílat ani přijímat</small></span>
+                </label>
+              </div>
+            </section>
+
+            <section class="group">
+              <h2>Nastavení zařízení</h2>
+              <div class="rows">
+                <label class="row">
+                  <span class="row-text"><b>Oznámení o přenosech</b><small>Upozornit při příjmu souborů</small></span>
+                  <input class="switch" type="checkbox" data-device="notify">
+                </label>
+                <label class="row">
+                  <span class="row-text"><b>Povolit odesílání do zařízení</b><small>Z počítače půjde posílat soubory do telefonu</small></span>
+                  <input class="switch" type="checkbox" data-device="send">
+                </label>
+              </div>
+            </section>
+
+            <section class="group">
+              <div class="rows">
+                <div class="row">
+                  <span class="row-text"><b>Odebrat zařízení</b><small>Vrátit ho půjde přes Obnovit výchozí nastavení</small></span>
+                  <button class="pill-btn danger" id="device-remove" type="button">Odebrat</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ZAŘÍZENÍ POBLÍŽ -->
+      <section class="view hidden" id="view-nearby">
+        <div class="page device">
+          <aside class="device-phone" aria-hidden="true">
+            <div class="phone">
+              <span class="phone-cam"></span>
+              <div class="phone-screen">
+                <img src="icon.svg" alt="" draggable="false">
+                <b>Dropr</b>
+                <span class="phone-chip"><i class="dot nearby"></i>Poblíž</span>
+              </div>
+            </div>
+          </aside>
+
+          <div class="device-main" id="nearby-main">
+            <header class="view-head">
+              <h1 class="static-title" id="nearby-title">Zařízení</h1>
+              <p>Poblíž · zatím nespárováno</p>
+            </header>
+
+            <section class="group">
+              <h2>Spárovat zařízení</h2>
+              <div class="pair-card">
+                <div class="pair-qr" data-qr aria-hidden="true"></div>
+                <p class="pair-hint">Naskenuj QR kód v aplikaci Dropr na telefonu</p>
+                <div class="pair-code" data-code>482-917</div>
+                <div class="pair-actions">
+                  <button class="pill-btn" data-copy type="button">Kopírovat kód</button>
+                  <button class="pill-btn" data-new type="button">Nový kód</button>
+                </div>
+                <div class="pair-status">
+                  <span class="pulse"></span>
+                  <span>Čekám na zařízení</span>
+                  <span class="pair-timer" data-timer>Kód vyprší za 2:00</span>
+                </div>
+                <div class="pair-progress"><i data-progress></i></div>
+              </div>
+            </section>
+
+            <section class="group">
+              <h2>Jak na to</h2>
+              <ol class="rows steps">
+                <li class="row"><span class="row-text"><b>Otevři Dropr na telefonu</b></span></li>
+                <li class="row"><span class="row-text"><b>Vyber Párovat zařízení</b></span></li>
+                <li class="row"><span class="row-text"><b>Naskenuj QR kód nebo zadej kód</b></span></li>
+              </ol>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- NASTAVENÍ -->
+      <section class="view hidden" id="view-settings">
+        <div class="page">
+          <header class="view-head center">
+            <h1>Nastavení</h1>
+            <p>Přizpůsob si aplikaci.</p>
+          </header>
+
+          <section class="group">
+            <h2>Vzhled</h2>
+            <div class="rows">
+              <div class="row">
+                <span class="row-text"><b>Barva zvýraznění</b><small>Tlačítka, přepínače a výběr</small></span>
+                <div class="swatches" id="set-accent" role="radiogroup" aria-label="Barva zvýraznění"></div>
+              </div>
+              <div class="row">
+                <span class="row-text"><b>Velikost rozhraní</b><small>Zvětší nebo zmenší celou aplikaci</small></span>
+                <div class="segmented" role="radiogroup" aria-label="Velikost rozhraní" data-setting="zoom"><button type="button" role="radio" data-value="0.9">Malé</button><button type="button" role="radio" data-value="1">Normální</button><button type="button" role="radio" data-value="1.1">Větší</button><button type="button" role="radio" data-value="1.25">Velké</button></div>
+              </div>
+              <div class="row">
+                <span class="row-text"><b>Zaoblení rohů</b><small>Jak kulaté jsou panely a karty</small></span>
+                <div class="segmented" role="radiogroup" aria-label="Zaoblení rohů" data-setting="radius"><button type="button" role="radio" data-value="small">Menší</button><button type="button" role="radio" data-value="normal">Výchozí</button><button type="button" role="radio" data-value="large">Větší</button></div>
+              </div>
+              <label class="row">
+                <span class="row-text"><b>Animace</b><small>Vypni pro okamžité přechody</small></span>
+                <input class="switch" type="checkbox" data-setting="motion">
+              </label>
+              <label class="row">
+                <span class="row-text"><b>Sbalený postranní panel</b><small>Zobrazit jen ikony</small></span>
+                <input class="switch" id="set-collapsed" type="checkbox">
+              </label>
+              <div class="row">
+                <span class="row-text"><b>Šířka postranního panelu</b><small>Změníš ji i tažením za okraj panelu</small></span>
+                <button class="pill-btn" id="set-reset-width" type="button">Výchozí</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="group">
+            <h2>Okno</h2>
+            <div class="rows">
+              <label class="row">
+                <span class="row-text"><b>Stále navrchu</b><small>Okno zůstane nad ostatními aplikacemi</small></span>
+                <input class="switch" type="checkbox" data-setting="alwaysOnTop">
+              </label>
+            </div>
+          </section>
+
+          <section class="group">
+            <h2>Přenosy</h2>
+            <p class="group-note">Volby se uloží a použijí, až přibudou přenosy souborů.</p>
+            <div class="rows">
+              <div class="row">
+                <span class="row-text"><b>Složka pro přijaté soubory</b><small class="path" id="set-dir">–</small></span>
+                <span class="row-actions">
+                  <button class="pill-btn" id="set-dir-open" type="button">Otevřít</button>
+                  <button class="pill-btn" id="set-dir-change" type="button">Změnit</button>
+                </span>
+              </div>
+              <label class="row">
+                <span class="row-text"><b>Oznámení o přijatých souborech</b><small>Upozornit, když dorazí nový soubor</small></span>
+                <input class="switch" type="checkbox" data-setting="notify">
+              </label>
+              <label class="row">
+                <span class="row-text"><b>Zvuk při přijetí</b><small>Přehrát krátký zvuk</small></span>
+                <input class="switch" type="checkbox" data-setting="sound">
+              </label>
+              <div class="row">
+                <span class="row-text"><b>Když soubor už existuje</b><small>Co udělat při stejném názvu</small></span>
+                <div class="segmented" role="radiogroup" aria-label="Když soubor už existuje" data-setting="onExists"><button type="button" role="radio" data-value="ask">Zeptat se</button><button type="button" role="radio" data-value="rename">Přejmenovat</button><button type="button" role="radio" data-value="overwrite">Přepsat</button></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="group">
+            <h2>Klávesové zkratky</h2>
+            <div class="rows">
+              <div class="row">
+                <span class="row-text"><b>Sbalit / rozbalit panel</b></span>
+                <span class="keys"><kbd>Ctrl</kbd><kbd>B</kbd></span>
+              </div>
+              <div class="row">
+                <span class="row-text"><b>Otevřít / zavřít nastavení</b></span>
+                <span class="keys"><kbd>Ctrl</kbd><kbd>,</kbd></span>
+              </div>
+              <div class="row">
+                <span class="row-text"><b>Zavřít nastavení</b></span>
+                <span class="keys"><kbd>Esc</kbd></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="group">
+            <h2>O aplikaci</h2>
+            <div class="rows">
+              <div class="row">
+                <span class="row-text"><b>Verze Dropru</b></span>
+                <span class="value" id="about-version">–</span>
+              </div>
+              <div class="row">
+                <span class="row-text"><b>Electron</b></span>
+                <span class="value" id="about-electron">–</span>
+              </div>
+              <div class="row">
+                <span class="row-text"><b>Obnovit výchozí nastavení</b><small>Vrátí vzhled, panel i volby přenosů</small></span>
+                <button class="pill-btn danger" id="set-reset-all" type="button">Obnovit</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/sidebar.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/device.js"></script>
+  <script src="js/pairing.js"></script>
+  <script src="js/nearby.js"></script>
+  <script src="js/settings.js"></script>
+</body>
+</html>

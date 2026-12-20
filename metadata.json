@@ -1,0 +1,6 @@
+{
+  "name": "Dropr",
+  "description": "Offline přenos souborů a textů mezi zařízeními bez účtu, cloudu a reklam.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
