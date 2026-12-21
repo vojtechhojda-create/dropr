@@ -27,7 +27,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
@@ -286,9 +288,18 @@ class MainActivity : FragmentActivity() {
                     }
                 }
 
-                // Enable modern NFC ReaderMode while the pairing sheet is open (Step 9)
-                DisposableEffect(showPairing) {
-                    if (showPairing && !this@MainActivity.isFinishing && !this@MainActivity.isDestroyed) {
+                val nfcAvailable = remember {
+                    runCatching {
+                        android.nfc.NfcAdapter.getDefaultAdapter(this@MainActivity) != null
+                    }.getOrDefault(false)
+                }
+
+                // Enable modern NFC ReaderMode while pairing or selecting a recipient in the share sheet
+                val nfcReaderActive = showPairing ||
+                    phase is TransferPhase.SelectingDevice ||
+                    phase is TransferPhase.ChoosingRoute
+                DisposableEffect(nfcReaderActive) {
+                    if (nfcReaderActive && !this@MainActivity.isFinishing && !this@MainActivity.isDestroyed) {
                         com.example.core.pairing.NfcPairingHelper.enableReaderMode(
                             activity = this@MainActivity,
                             onDroprUri = { uri ->
@@ -475,6 +486,10 @@ class MainActivity : FragmentActivity() {
                     viewModel.selectTab(MainTab.DEVICES)
                 }
 
+                val pairedIdSet = remember(pairedDevices) {
+                    pairedDevices.map { it.droprId }.toSet()
+                }
+
                 DroprScaffold(
                     selectedTab = tab,
                     onSelectTab = { nextTab ->
@@ -485,11 +500,18 @@ class MainActivity : FragmentActivity() {
                     content = mainPaneContent,
                 )
 
-                if (showPairing) {
+                // Hide PairingModalSheet while a 6-digit SAS confirmation sheet is visible (without tearing down hotspot)
+                if (showPairing && pairingConfirm == null) {
                     PairingModalSheet(
                         droprId = viewModel.droprId,
                         ticketUri = pairingUri,
                         hotspotState = hotspotState,
+                        discoveredDevices = discovered,
+                        pairedDeviceIds = pairedIdSet,
+                        isWifiConnected = isWifi,
+                        nfcAvailable = nfcAvailable,
+                        onPairNearby = viewModel::pairNearbyDevice,
+                        onRefreshTicket = viewModel::refreshPairingTicket,
                         onStartHotspot = viewModel::startOfflineHotspot,
                         onStopHotspot = viewModel::stopOfflineHotspot,
                         onManualConnect = viewModel::connectManualPairing,
@@ -499,55 +521,63 @@ class MainActivity : FragmentActivity() {
                     )
                 }
 
-                DroprBottomSheet(
-                    phase = phase,
-                    shareItems = shareItems,
-                    discoveredDevices = discovered,
-                    pairedDevices = pairedDevices,
-                    browserSession = browserSession,
-                    onSelectRoute = viewModel::chooseTransferRoute,
-                    onRescanNearby = { viewModel.chooseTransferRoute(com.example.core.transfer.TransferRoute.NEARBY) },
-                    onOpenBrowserQrShare = { viewModel.startBrowserQrFromPendingItems(this) },
-                    onBackFromQrToDevices = viewModel::backFromBrowserQrToDevices,
-                    onSelectDevice = viewModel::startSendingToDevice,
-                    onAcceptIncoming = { isKnown ->
-                        if (!isKnown && prefs.biometricUnknownSender) {
-                            promptBiometric { viewModel.acceptIncomingOffer() }
-                        } else {
-                            viewModel.acceptIncomingOffer()
-                        }
-                    },
-                    onDeclineIncoming = viewModel::declineIncomingOffer,
-                    onCancelTransfer = viewModel::cancelTransfer,
-                    onRetry = { viewModel.chooseTransferRoute(com.example.core.transfer.TransferRoute.NEARBY) },
-                    onDismiss = viewModel::dismissTransferSheet,
-                    onOpenReceived = { uri, mime ->
-                        SystemIntentFallback.openFileWithSystem(
-                            context = this@MainActivity,
-                            uriString = uri,
-                            mimeType = mime,
-                        )
-                    },
-                    onShowFolder = { label -> viewModel.openReceivedFolder(this, label) },
-                    onShareViaAndroid = {
-                        SystemIntentFallback.shareItemsWithAndroidSheet(
-                            context = this@MainActivity,
-                            items = shareItems,
-                            chooserTitle = getString(R.string.sheet_share_android),
-                        )
-                    },
-                    onShareReceived = { uri, mime, fileName ->
-                        SystemIntentFallback.shareReceivedFileWithAndroidSheet(
-                            context = this@MainActivity,
-                            uriString = uri,
-                            mimeType = mime,
-                            fileName = fileName,
-                            chooserTitle = getString(R.string.sheet_share_android),
-                        )
-                    },
-                    pairingConfirmation = pairingConfirm,
-                    onRespondPairing = viewModel::respondPairingConfirmation,
-                )
+                if (!showQrScanner) {
+                    DroprBottomSheet(
+                        phase = phase,
+                        shareItems = shareItems,
+                        discoveredDevices = discovered,
+                        pairedDevices = pairedDevices,
+                        browserSession = browserSession,
+                        isWifiConnected = isWifi,
+                        hotspotState = hotspotState,
+                        nfcAvailable = nfcAvailable,
+                        onSelectRoute = viewModel::chooseTransferRoute,
+                        onRescanNearby = { viewModel.chooseTransferRoute(com.example.core.transfer.TransferRoute.NEARBY) },
+                        onOpenBrowserQrShare = { viewModel.startBrowserQrFromPendingItems(this) },
+                        onBackFromQrToDevices = viewModel::backFromBrowserQrToDevices,
+                        onOpenQrScanner = viewModel::openQrScanner,
+                        onStartHotspot = viewModel::startOfflineHotspot,
+                        onStopHotspot = viewModel::stopOfflineHotspot,
+                        onSelectDevice = viewModel::startSendingToDevice,
+                        onAcceptIncoming = { isKnown ->
+                            if (!isKnown && prefs.biometricUnknownSender) {
+                                promptBiometric { viewModel.acceptIncomingOffer() }
+                            } else {
+                                viewModel.acceptIncomingOffer()
+                            }
+                        },
+                        onDeclineIncoming = viewModel::declineIncomingOffer,
+                        onCancelTransfer = viewModel::cancelTransfer,
+                        onRetry = { viewModel.chooseTransferRoute(com.example.core.transfer.TransferRoute.NEARBY) },
+                        onDismiss = viewModel::dismissTransferSheet,
+                        onOpenReceived = { uri, mime ->
+                            SystemIntentFallback.openFileWithSystem(
+                                context = this@MainActivity,
+                                uriString = uri,
+                                mimeType = mime,
+                            )
+                        },
+                        onShowFolder = { label -> viewModel.openReceivedFolder(this, label) },
+                        onShareViaAndroid = {
+                            SystemIntentFallback.shareItemsWithAndroidSheet(
+                                context = this@MainActivity,
+                                items = shareItems,
+                                chooserTitle = getString(R.string.sheet_share_android),
+                            )
+                        },
+                        onShareReceived = { uri, mime, fileName ->
+                            SystemIntentFallback.shareReceivedFileWithAndroidSheet(
+                                context = this@MainActivity,
+                                uriString = uri,
+                                mimeType = mime,
+                                fileName = fileName,
+                                chooserTitle = getString(R.string.sheet_share_android),
+                            )
+                        },
+                        pairingConfirmation = pairingConfirm,
+                        onRespondPairing = viewModel::respondPairingConfirmation,
+                    )
+                }
 
                 if (showBrowserQr) {
                     BrowserQrModalSheet(
@@ -598,6 +628,10 @@ class MainActivity : FragmentActivity() {
                         listeningPort = listeningPort,
                         onSetRoomCode = viewModel::setLabsRoomCode,
                         onShareApk = viewModel::shareApkEntry,
+                        onShareItems = { prepared ->
+                            viewModel.closeLabsSheet()
+                            viewModel.sendItemsNow(prepared, null)
+                        },
                         onOpenRoomSend = {
                             viewModel.closeLabsSheet()
                             pendingSendTargetId = null
@@ -608,6 +642,7 @@ class MainActivity : FragmentActivity() {
                             viewModel.closeLabsSheet()
                             viewModel.shareTextNote(text, null)
                         },
+                        onRescanPeers = viewModel::rescanNearbyNow,
                         onDismiss = viewModel::closeLabsSheet,
                     )
                 }
@@ -820,7 +855,9 @@ private fun DroprScaffold(
             }
         } else {
             Scaffold(
-                contentWindowInsets = WindowInsets.safeDrawing,
+                contentWindowInsets = WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                ),
                 bottomBar = {
                     NavigationBar {
                         tabs.forEach { (tab, labelRes, icons) ->

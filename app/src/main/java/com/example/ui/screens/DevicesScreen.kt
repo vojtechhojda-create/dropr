@@ -30,14 +30,11 @@ import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UploadFile
-import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -85,7 +82,14 @@ import com.example.ui.components.DroprBrandMark
 import com.example.ui.components.DroprMarkMode
 import com.example.ui.components.DroprModalSheet
 import com.example.ui.components.RadarPulseDot
+import com.example.ui.components.SearchingLoadingAnimation
+import com.example.ui.components.SleepingBadgeAnimation
 import com.example.ui.components.StatusDotLabel
+import com.example.ui.theme.DroprAmber
+import com.example.ui.theme.DroprCyan
+import com.example.ui.theme.DroprEmerald
+import com.example.ui.theme.DroprIndigo
+import com.example.ui.theme.DroprViolet
 import com.example.ui.theme.StatusConnected
 import com.example.ui.theme.StatusWaiting
 import java.text.DateFormat
@@ -126,7 +130,11 @@ fun DevicesScreen(
         val pairedIds = pairedDevices.map { it.droprId }.toSet()
         discoveredDevices.filter { it.droprId !in pairedIds }
     }
-    val glowColor = if (isWifiConnected) MaterialTheme.colorScheme.primary else StatusWaiting
+    val glowColor = when {
+        !isAwake -> DroprIndigo
+        isWifiConnected -> DroprCyan
+        else -> DroprAmber
+    }
 
     Box(
         modifier = modifier
@@ -134,7 +142,7 @@ fun DevicesScreen(
             .drawBehind {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(glowColor.copy(alpha = 0.11f), Color.Transparent),
+                        colors = listOf(glowColor.copy(alpha = if (isAwake) 0.06f else 0.08f), Color.Transparent),
                         center = Offset(size.width * 0.85f, 0f),
                         radius = size.width * 0.85f,
                     ),
@@ -144,6 +152,37 @@ fun DevicesScreen(
             },
         contentAlignment = Alignment.TopCenter,
     ) {
+        if (!isAwake) {
+            // Minimal sleeping screen: colorful clickable moon/Zzz animation + "Dropr is sleeping"
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 600.dp)
+                    .padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                SleepingBadgeAnimation(
+                    size = 188.dp,
+                    onClick = onTogglePower,
+                )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = stringResource(R.string.devices_sleep_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onTogglePower)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .testTag("toggle_dropr_power_pill"),
+                )
+            }
+            return@Box
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -269,6 +308,7 @@ fun DevicesScreen(
                     icon = Icons.Outlined.UploadFile,
                     label = stringResource(R.string.devices_quick_send),
                     isPrimary = true,
+                    accentColor = null,
                     onClick = onStartSend,
                     testTag = "in_app_send_button",
                     modifier = Modifier.weight(1.25f),
@@ -277,6 +317,7 @@ fun DevicesScreen(
                     icon = Icons.Outlined.Description,
                     label = stringResource(R.string.devices_quick_note),
                     isPrimary = false,
+                    accentColor = null,
                     onClick = onStartTextNote,
                     testTag = "quick_note_button",
                     modifier = Modifier.weight(1f),
@@ -285,6 +326,7 @@ fun DevicesScreen(
                     icon = Icons.Outlined.QrCode2,
                     label = stringResource(R.string.devices_quick_qr),
                     isPrimary = false,
+                    accentColor = null,
                     onClick = onOpenBrowserQr,
                     testTag = "browser_qr_button",
                     modifier = Modifier.weight(1f),
@@ -346,35 +388,29 @@ fun DevicesScreen(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val markMode = when {
-                        !isAwake || !isWifiConnected -> DroprMarkMode.IDLE
-                        else -> DroprMarkMode.BEACON
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = when {
-                            !isAwake -> MaterialTheme.colorScheme.surfaceContainerHigh
-                            !isWifiConnected -> StatusWaiting.copy(alpha = 0.12f)
-                            else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                        },
-                        modifier = Modifier.size(104.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            DroprBrandMark(badgeSize = 72.dp, mode = markMode)
+                    if (isWifiConnected) {
+                        SearchingLoadingAnimation(
+                            diameter = 148.dp,
+                            showDots = true,
+                        )
+                    } else {
+                        Surface(
+                            shape = CircleShape,
+                            color = StatusWaiting.copy(alpha = 0.12f),
+                            modifier = Modifier.size(104.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                DroprBrandMark(badgeSize = 72.dp, mode = DroprMarkMode.IDLE)
+                            }
                         }
                     }
 
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(14.dp))
 
-                    val emptyTitleRes = when {
-                        !isAwake -> R.string.devices_sleep_title
-                        !isWifiConnected -> R.string.devices_offline_title
-                        else -> R.string.devices_empty_title
-                    }
-                    val emptyBodyRes = when {
-                        !isAwake -> R.string.devices_sleep_body
-                        !isWifiConnected -> R.string.devices_offline_body
-                        else -> R.string.devices_empty_body
+                    val emptyTitleRes = if (isWifiConnected) {
+                        R.string.devices_searching_title
+                    } else {
+                        R.string.devices_offline_title
                     }
 
                     Text(
@@ -384,66 +420,8 @@ fun DevicesScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(emptyBodyRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.widthIn(max = 360.dp),
-                    )
 
-                    Spacer(Modifier.height(16.dp))
-
-                    // Helpful step-by-step guidance card when offline or waiting for peers
-                    if (isAwake) {
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .widthIn(max = 420.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                EmptyChecklistRow(
-                                    stepNumber = "1",
-                                    text = stringResource(
-                                        if (isWifiConnected) R.string.devices_tip_wifi_1 else R.string.devices_tip_offline_1
-                                    ),
-                                )
-                                EmptyChecklistRow(
-                                    stepNumber = "2",
-                                    text = stringResource(
-                                        if (isWifiConnected) R.string.devices_tip_wifi_2 else R.string.devices_tip_offline_2
-                                    ),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(14.dp))
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        BrandPromisePill(
-                            icon = Icons.Outlined.Wifi,
-                            label = stringResource(R.string.brand_offline_pill),
-                        )
-                        BrandPromisePill(
-                            icon = Icons.Outlined.Lock,
-                            label = stringResource(R.string.brand_mtls_pill),
-                        )
-                        BrandPromisePill(
-                            icon = Icons.Outlined.PersonOff,
-                            label = stringResource(R.string.brand_no_account_pill),
-                        )
-                    }
-
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(26.dp))
 
                     Row(
                         modifier = Modifier
@@ -471,8 +449,8 @@ fun DevicesScreen(
                             onClick = onAddDevice,
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                             modifier = Modifier
@@ -605,8 +583,8 @@ fun DevicesScreen(
                                 shape = CircleShape,
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -696,16 +674,17 @@ private fun QuickActionTile(
     onClick: () -> Unit,
     testTag: String,
     modifier: Modifier = Modifier,
+    accentColor: Color? = null,
 ) {
-    val bg = if (isPrimary) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+    val bg = when {
+        isPrimary -> MaterialTheme.colorScheme.primary
+        accentColor != null -> accentColor.copy(alpha = 0.15f)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    val fg = if (isPrimary) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val fg = when {
+        isPrimary -> MaterialTheme.colorScheme.onPrimary
+        accentColor != null -> accentColor
+        else -> MaterialTheme.colorScheme.onSurface
     }
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -1097,65 +1076,3 @@ private fun StatusActionBanner(
     }
 }
 
-@Composable
-private fun BrandPromisePill(
-    icon: ImageVector,
-    label: String,
-) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(14.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun EmptyChecklistRow(
-    stepNumber: String,
-    text: String,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stepNumber,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}

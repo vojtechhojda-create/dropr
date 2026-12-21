@@ -6,21 +6,35 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -32,20 +46,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Nfc
 import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.WifiTethering
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -68,9 +85,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +101,7 @@ import com.example.core.storage.PairedDeviceEntity
 import com.example.core.transfer.BrowserServerStatus
 import com.example.core.transfer.BrowserShareSession
 import com.example.core.transfer.DiscoveredDevice
+import com.example.core.transfer.HotspotState
 import com.example.core.transfer.PendingPairingConfirmation
 import com.example.core.transfer.ShareItem
 import com.example.core.transfer.TransferOutcome
@@ -97,7 +118,13 @@ import com.example.ui.components.DroprMarkMode
 import com.example.ui.components.FileTransferView
 import com.example.ui.components.QrCodeImage
 import com.example.ui.components.RadarPulseDot
+import com.example.ui.components.SearchingLoadingAnimation
 import com.example.ui.components.StatusDotLabel
+import com.example.ui.theme.DroprAmber
+import com.example.ui.theme.DroprCyan
+import com.example.ui.theme.DroprEmerald
+import com.example.ui.theme.DroprIndigo
+import com.example.ui.theme.DroprViolet
 import com.example.ui.theme.StatusConnected
 import com.example.ui.theme.StatusError
 import com.example.ui.theme.StatusWaiting
@@ -114,10 +141,16 @@ fun DroprBottomSheet(
     discoveredDevices: List<DiscoveredDevice>,
     pairedDevices: List<PairedDeviceEntity>,
     browserSession: BrowserShareSession,
+    isWifiConnected: Boolean = true,
+    hotspotState: HotspotState = HotspotState(),
+    nfcAvailable: Boolean = false,
     onSelectRoute: (TransferRoute) -> Unit,
     onRescanNearby: () -> Unit,
     onOpenBrowserQrShare: () -> Unit,
     onBackFromQrToDevices: () -> Unit,
+    onOpenQrScanner: () -> Unit = {},
+    onStartHotspot: () -> Unit = {},
+    onStopHotspot: () -> Unit = {},
     onSelectDevice: (DiscoveredDevice) -> Unit,
     onAcceptIncoming: (isKnownSender: Boolean) -> Unit,
     onDeclineIncoming: () -> Unit,
@@ -168,27 +201,119 @@ fun DroprBottomSheet(
         dragHandle = { BottomSheetDefaults.DragHandle() },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         sheetMaxWidth = 560.dp,
     ) {
         BackHandler(onBack = handleBack)
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
+                .imePadding(),
         ) {
-            // Persistent header utility row so the user can always close intentionally
+            val fixedSheetHeight = if (maxHeight < 540.dp && maxHeight > 0.dp) {
+                (maxHeight - 16.dp).coerceAtLeast(360.dp)
+            } else {
+                540.dp
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(fixedSheetHeight),
+            ) {
+            // 1. Pinned compact header bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.End,
+                    .padding(start = 20.dp, end = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val headerTitle = when {
+                    pairingConfirmation != null -> stringResource(
+                        if (pairingConfirmation.isIncoming) R.string.sheet_pair_incoming_title
+                        else R.string.sheet_pair_outgoing_title
+                    )
+                    phase is TransferPhase.SelectingDevice -> stringResource(R.string.sheet_discovered_title)
+                    phase == TransferPhase.BrowserQrSharing -> stringResource(R.string.qr_title)
+                    phase is TransferPhase.ChoosingRoute -> stringResource(R.string.sheet_choose_route)
+                    phase is TransferPhase.WaitingAcceptance && phase.isIncoming -> stringResource(R.string.sheet_incoming_title)
+                    phase is TransferPhase.Transferring -> stringResource(R.string.notif_active_title)
+                    else -> ""
+                }
+                if (headerTitle.isNotEmpty()) {
+                    Text(
+                        text = headerTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+
+                if (pairingConfirmation == null && phase is TransferPhase.SelectingDevice) {
+                    if (nfcAvailable) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Nfc,
+                                    contentDescription = "NFC",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "NFC",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    if (phase.isScanning) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                RadarPulseDot()
+                                Text(
+                                    text = "${phase.secondsRemaining}s",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        FilledTonalIconButton(
+                            onClick = onRescanNearby,
+                            modifier = Modifier.testTag("sheet_rescan_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = stringResource(R.string.sheet_rescan),
+                            )
+                        }
+                    }
+                }
+
                 IconButton(
                     onClick = handleBack,
                     modifier = Modifier.testTag("sheet_close_button"),
@@ -200,6 +325,16 @@ fun DroprBottomSheet(
                     )
                 }
             }
+
+            // 2. Fixed-height scrollable body pane (smoothly scrolls when content overflows)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 16.dp),
+            ) {
             if (pairingConfirmation != null) {
                 PairingRequestSheetContent(
                     confirmation = pairingConfirmation,
@@ -225,8 +360,10 @@ fun DroprBottomSheet(
                     }
                 },
                 transitionSpec = {
-                    (fadeIn(tween(220)) + scaleIn(tween(240), initialScale = 0.96f)) togetherWith
-                        fadeOut(tween(140))
+                    (fadeIn(tween(240)) +
+                        slideInVertically(tween(260)) { it / 10 } +
+                        scaleIn(tween(260), initialScale = 0.97f)) togetherWith
+                        fadeOut(tween(150))
                 },
                 label = "transfer_sheet_phase",
             ) { activePhase ->
@@ -235,12 +372,7 @@ fun DroprBottomSheet(
                         TransferPhase.Idle -> Unit
 
                         TransferPhase.ChoosingRoute -> {
-                            Text(
-                                text = stringResource(R.string.sheet_choose_route),
-                                style = MaterialTheme.typography.headlineMedium,
-                            )
                             if (shareItems.isNotEmpty()) {
-                                Spacer(Modifier.height(10.dp))
                                 SelectedPayloadCard(
                                     shareItems = shareItems,
                                     onShareViaAndroid = onShareViaAndroid,
@@ -269,57 +401,39 @@ fun DroprBottomSheet(
                         }
 
                         is TransferPhase.SelectingDevice -> {
-                            // Header with live radar status pill or rescan button
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            // Live animated scan progress shimmer when discovering peers
+                            AnimatedVisibility(
+                                visible = activePhase.isScanning,
+                                enter = expandVertically(tween(200)) + fadeIn(tween(180)),
+                                exit = shrinkVertically(tween(180)) + fadeOut(tween(140)),
                             ) {
-                                Text(
-                                    text = stringResource(R.string.sheet_discovered_title),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (activePhase.isScanning) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = StatusConnected.copy(alpha = 0.14f),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            RadarPulseDot()
-                                            Text(
-                                                text = stringResource(R.string.sheet_searching, activePhase.secondsRemaining),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = StatusConnected,
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    FilledTonalIconButton(
-                                        onClick = onRescanNearby,
-                                        modifier = Modifier.testTag("sheet_rescan_button"),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Refresh,
-                                            contentDescription = stringResource(R.string.sheet_rescan),
-                                        )
-                                    }
+                                val scanProgress = (
+                                    activePhase.secondsRemaining.toFloat() /
+                                        TransferStateMachine.NEARBY_SCAN_SECONDS.coerceAtLeast(1).toFloat()
+                                    ).coerceIn(0f, 1f)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    DroprAnimatedProgressBar(
+                                        progress = scanProgress,
+                                        isActive = true,
+                                        accentColor = StatusConnected,
+                                        barHeight = 4.dp,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
                                 }
                             }
 
                             if (shareItems.isNotEmpty()) {
-                                Spacer(Modifier.height(10.dp))
                                 SelectedPayloadCard(
                                     shareItems = shareItems,
                                     onShareViaAndroid = onShareViaAndroid,
                                 )
+                                Spacer(Modifier.height(12.dp))
                             }
-
-                            Spacer(Modifier.height(12.dp))
 
                             val pairedDiscovered = remember(pairedDevices, discoveredDevices) {
                                 val pairedMap = pairedDevices.associateBy { it.droprId }
@@ -329,7 +443,11 @@ fun DroprBottomSheet(
                                 pairedDevices.filter { it.autoAccept }.map { it.droprId }.toSet()
                             }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 FilterChip(
                                     selected = !filterPairedOnly,
                                     onClick = { filterPairedOnly = false },
@@ -348,27 +466,36 @@ fun DroprBottomSheet(
                                 )
                             }
 
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(10.dp))
 
                             val items = if (filterPairedOnly) pairedDiscovered else discoveredDevices
 
-                            if (items.isEmpty()) {
-                                Surface(
-                                    shape = RoundedCornerShape(22.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
+                            AnimatedContent(
+                                targetState = items.isEmpty(),
+                                transitionSpec = {
+                                    fadeIn(tween(220)) togetherWith fadeOut(tween(140))
+                                },
+                                label = "sheet_device_list_swap",
+                            ) { isEmpty ->
+                                if (isEmpty) {
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 20.dp, vertical = 22.dp),
+                                            .padding(vertical = 18.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        DroprBrandMark(
-                                            badgeSize = 48.dp,
-                                            mode = if (activePhase.isScanning) DroprMarkMode.SCANNING else DroprMarkMode.IDLE,
-                                        )
+                                        if (activePhase.isScanning) {
+                                            SearchingLoadingAnimation(
+                                                diameter = 112.dp,
+                                                showDots = true,
+                                            )
+                                        } else {
+                                            DroprBrandMark(
+                                                badgeSize = 56.dp,
+                                                mode = DroprMarkMode.IDLE,
+                                            )
+                                        }
                                         Text(
                                             text = if (filterPairedOnly) {
                                                 stringResource(R.string.sheet_no_paired_devices)
@@ -376,95 +503,26 @@ fun DroprBottomSheet(
                                                 stringResource(R.string.sheet_no_devices_found)
                                             },
                                             style = MaterialTheme.typography.titleMedium,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.sheet_no_devices_hint),
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center,
                                         )
-                                        if (!activePhase.isScanning) {
-                                            Spacer(Modifier.height(4.dp))
-                                            OutlinedButton(
-                                                onClick = onRescanNearby,
-                                                shape = CircleShape,
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Refresh,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(stringResource(R.string.sheet_rescan))
-                                            }
+                                    }
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items.forEach { dev ->
+                                            DevicePickerRow(
+                                                device = dev,
+                                                hasAutoAccept = dev.droprId in pairedAutoIds,
+                                                onClick = { onSelectDevice(dev) },
+                                            )
                                         }
                                     }
                                 }
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items.forEach { dev ->
-                                        DevicePickerRow(
-                                            device = dev,
-                                            hasAutoAccept = dev.droprId in pairedAutoIds,
-                                            onClick = { onSelectDevice(dev) },
-                                        )
-                                    }
-                                }
                             }
 
-                            Spacer(Modifier.height(14.dp))
-
-                            // One-tap QR web share for recipients without Dropr
-                            Surface(
-                                shape = RoundedCornerShape(22.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .clickable(onClick = onOpenBrowserQrShare)
-                                    .testTag("sheet_no_app_qr_button"),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.QrCode2,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(22.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = stringResource(R.string.sheet_no_app_qr),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.sheet_no_app_qr_desc),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
+                            // Inline expandable offline hotspot QR code card (no mobile data)
+                            InlineHotspotQrCard(hotspotState = hotspotState)
                         }
 
                         TransferPhase.BrowserQrSharing -> {
@@ -489,8 +547,11 @@ fun DroprBottomSheet(
                                     DroprBrandMark(badgeSize = 52.dp, mode = DroprMarkMode.SCANNING)
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = stringResource(R.string.sheet_incoming_title),
-                                            style = MaterialTheme.typography.headlineMedium,
+                                            text = activePhase.peerName,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         Spacer(Modifier.height(4.dp))
                                         Surface(
@@ -751,6 +812,24 @@ fun DroprBottomSheet(
                     }
                 }
             }
+            }
+
+            // 3. Pinned bottom action dock so QR scan, Offline Hotspot, and QR Web are always one tap away
+            AnimatedVisibility(
+                visible = pairingConfirmation == null && phase is TransferPhase.SelectingDevice,
+                enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
+                exit = fadeOut(tween(120)),
+            ) {
+                SheetActionDock(
+                    isWifiConnected = isWifiConnected,
+                    hotspotState = hotspotState,
+                    onOpenQrScanner = onOpenQrScanner,
+                    onStartHotspot = onStartHotspot,
+                    onStopHotspot = onStopHotspot,
+                    onOpenBrowserQrShare = onOpenBrowserQrShare,
+                )
+            }
+            }
         }
     }
 
@@ -838,13 +917,13 @@ private fun SelectedPayloadCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -855,13 +934,15 @@ private fun SelectedPayloadCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (totalBytes > 0L) {
+                    Text(
+                        text = formatByteSize(totalBytes),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             IconButton(
                 onClick = onShareViaAndroid,
@@ -902,8 +983,9 @@ private fun InlineBrowserQrContent(
                 )
             }
             Text(
-                text = stringResource(R.string.qr_title),
-                style = MaterialTheme.typography.titleLarge,
+                text = stringResource(R.string.sheet_qr_back_to_devices),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -1065,13 +1147,40 @@ private fun DevicePickerRow(
     hasAutoAccept: Boolean,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "device_row_scale",
+    )
+
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (device.isPaired) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            },
+        ),
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(bounded = true),
+                onClick = onClick,
+            )
             .testTag("picker_device_${device.droprId}"),
     ) {
         Row(
@@ -1080,7 +1189,17 @@ private fun DevicePickerRow(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DeviceShapeIcon(kind = device.deviceKind, contentDescription = null)
+            Box {
+                DeviceShapeIcon(kind = device.deviceKind, contentDescription = null)
+                Box(
+                    modifier = Modifier
+                        .size(11.dp)
+                        .align(Alignment.BottomEnd)
+                        .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                        .padding(2.dp)
+                        .background(StatusConnected, CircleShape),
+                )
+            }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(
@@ -1090,6 +1209,7 @@ private fun DevicePickerRow(
                     Text(
                         text = device.name,
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -1101,7 +1221,8 @@ private fun DevicePickerRow(
                         ) {
                             Text(
                                 text = stringResource(R.string.sheet_auto_badge),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
                                 color = StatusConnected,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             )
@@ -1112,15 +1233,15 @@ private fun DevicePickerRow(
                 StatusDotLabel(
                     isOnline = true,
                     label = if (device.isPaired) {
-                        "${stringResource(R.string.status_paired)} · ${stringResource(R.string.sheet_tap_to_send)}"
+                        stringResource(R.string.status_paired)
                     } else {
-                        "${stringResource(R.string.status_nearby)} · ${stringResource(R.string.sheet_tap_to_send)}"
+                        stringResource(R.string.status_nearby)
                     },
                 )
             }
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
@@ -1141,6 +1262,9 @@ private fun PairingRequestSheetContent(
     confirmation: PendingPairingConfirmation,
     onRespond: (Boolean) -> Unit,
 ) {
+    val parts = remember(confirmation.sixDigitCode) {
+        confirmation.sixDigitCode.chunked(3)
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1149,30 +1273,26 @@ private fun PairingRequestSheetContent(
             DroprBrandMark(badgeSize = 52.dp, mode = DroprMarkMode.SCANNING)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(
-                        if (confirmation.isIncoming) {
-                            R.string.sheet_pair_incoming_title
-                        } else {
-                            R.string.sheet_pair_outgoing_title
-                        }
-                    ),
-                    style = MaterialTheme.typography.headlineSmall,
+                    text = confirmation.peerName,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Lock,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(13.dp),
                         )
                         Text(
@@ -1184,7 +1304,8 @@ private fun PairingRequestSheetContent(
                                 }
                             ),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -1193,42 +1314,43 @@ private fun PairingRequestSheetContent(
         Spacer(Modifier.height(14.dp))
         Surface(
             shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = confirmation.peerName,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.testTag("pairing_sheet_code"),
+                ) {
+                    parts.forEach { group ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
+                            Text(
+                                text = group,
+                                fontSize = 32.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                letterSpacing = 4.sp,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = confirmation.peerId,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = confirmation.sixDigitCode.chunked(3).joinToString(" "),
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    letterSpacing = 5.sp,
-                    modifier = Modifier.testTag("pairing_sheet_code"),
-                )
-                Text(
-                    text = stringResource(R.string.sheet_pair_verify_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
                 )
             }
         }
@@ -1250,13 +1372,252 @@ private fun PairingRequestSheetContent(
             Button(
                 onClick = { onRespond(true) },
                 shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = DroprEmerald,
+                    contentColor = Color.White,
+                ),
                 contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier
                     .weight(1f)
                     .testTag("pairing_accept_button"),
             ) {
-                Text(stringResource(R.string.sheet_pair_accept))
+                Text(stringResource(R.string.sheet_pair_accept), fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
+
+/**
+ * Inline expandable QR card for LocalOnlyHotspot (strictly offline, no mobile data) shown
+ * inside the scrollable middle area of the fixed-height share sheet.
+ */
+@Composable
+private fun InlineHotspotQrCard(
+    hotspotState: HotspotState,
+) {
+    AnimatedVisibility(
+        visible = (hotspotState.isActive && hotspotState.ticket != null) || hotspotState.errorReasonCode != null,
+        enter = expandVertically(tween(220)) + fadeIn(tween(200)),
+        exit = shrinkVertically(tween(180)) + fadeOut(tween(140)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val ticket = hotspotState.ticket
+            if (hotspotState.isActive && ticket != null) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, StatusConnected.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = StatusConnected.copy(alpha = 0.14f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                RadarPulseDot()
+                                Text(
+                                    text = stringResource(R.string.sheet_offline_hotspot_no_data_badge),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = StatusConnected,
+                                )
+                            }
+                        }
+
+                        QrCodeImage(
+                            payload = ticket.toUriString(),
+                            contentDescription = stringResource(R.string.sheet_offline_hotspot_cta),
+                        )
+
+                        Text(
+                            text = stringResource(R.string.pair_hotspot_active, hotspotState.secondsRemaining),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = StatusConnected,
+                        )
+                    }
+                }
+            }
+            if (hotspotState.errorReasonCode != null) {
+                Text(
+                    text = stringResource(R.string.pair_hotspot_error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = StatusError,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Fixed bottom action dock with tactile spring feedback for instant QR scan,
+ * offline LocalOnlyHotspot (no mobile data), and browser QR web share.
+ */
+@Composable
+private fun SheetActionDock(
+    isWifiConnected: Boolean,
+    hotspotState: HotspotState,
+    onOpenQrScanner: () -> Unit,
+    onStartHotspot: () -> Unit,
+    onStopHotspot: () -> Unit,
+    onOpenBrowserQrShare: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SheetDockButton(
+                label = stringResource(R.string.sheet_dock_scan),
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.QrCodeScanner,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                onClick = onOpenQrScanner,
+                testTag = "sheet_scan_qr_button",
+                modifier = Modifier.weight(1f),
+            )
+
+            val hotspotActive = hotspotState.isActive
+            val hotspotBg = when {
+                hotspotActive -> DroprEmerald.copy(alpha = 0.16f)
+                !isWifiConnected -> DroprAmber.copy(alpha = 0.16f)
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+            val hotspotFg = when {
+                hotspotActive -> DroprEmerald
+                !isWifiConnected -> DroprAmber
+                else -> MaterialTheme.colorScheme.onSurface
+            }
+            SheetDockButton(
+                label = stringResource(if (hotspotActive) R.string.sheet_dock_stop else R.string.sheet_dock_hotspot),
+                icon = {
+                    if (hotspotState.isStarting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = hotspotFg,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.WifiTethering,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                },
+                containerColor = hotspotBg,
+                contentColor = hotspotFg,
+                enabled = !hotspotState.isStarting,
+                onClick = if (hotspotActive) onStopHotspot else onStartHotspot,
+                testTag = if (hotspotActive) "sheet_stop_hotspot_button" else "sheet_start_hotspot_button",
+                modifier = Modifier.weight(1f),
+            )
+
+            SheetDockButton(
+                label = stringResource(R.string.sheet_dock_qr_web),
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.QrCode2,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                onClick = onOpenBrowserQrShare,
+                testTag = "sheet_no_app_qr_button",
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SheetDockButton(
+    label: String,
+    icon: @Composable () -> Unit,
+    containerColor: androidx.compose.ui.graphics.Color,
+    contentColor: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.95f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "sheet_dock_scale",
+    )
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = modifier
+            .height(58.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(bounded = true),
+                onClick = onClick,
+            )
+            .testTag(testTag),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            icon()
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+

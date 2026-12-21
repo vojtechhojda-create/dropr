@@ -77,13 +77,32 @@ fun DroprTheme(
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val baseScheme = if (darkTheme) DroprDarkColorScheme else DroprLightColorScheme
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val ctx = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+            val dynamic = if (darkTheme) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+            // Keep dynamic colors strictly on backgrounds/surfaces and primary buttons;
+            // keep component, status, and semantic accents fixed to the Dropr brand palette.
+            baseScheme.copy(
+                primary = dynamic.primary,
+                onPrimary = dynamic.onPrimary,
+                background = dynamic.background,
+                onBackground = dynamic.onBackground,
+                surface = dynamic.surface,
+                onSurface = dynamic.onSurface,
+                surfaceVariant = dynamic.surfaceVariant,
+                onSurfaceVariant = dynamic.onSurfaceVariant,
+                surfaceContainerLowest = dynamic.surfaceContainerLowest,
+                surfaceContainerLow = dynamic.surfaceContainerLow,
+                surfaceContainer = dynamic.surfaceContainer,
+                surfaceContainerHigh = dynamic.surfaceContainerHigh,
+                surfaceContainerHighest = dynamic.surfaceContainerHighest,
+                outline = dynamic.outline,
+                outlineVariant = dynamic.outlineVariant,
+            )
         }
-        darkTheme -> DroprDarkColorScheme
-        else -> DroprLightColorScheme
+        else -> baseScheme
     }
 
     MaterialTheme(

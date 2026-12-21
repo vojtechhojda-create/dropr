@@ -1,34 +1,256 @@
-/* Jemné animace – krátké a nenápadné */
+/* Moderní, plynulé animace pro Dropr Desktop */
+
 @keyframes view-in {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(10px) scale(0.992); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes card-rise {
+  from { opacity: 0; transform: translateY(12px) scale(0.985); }
   to   { opacity: 1; transform: none; }
 }
 
 @keyframes pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50%      { opacity: 0.35; transform: scale(0.7); }
+  50%      { opacity: 0.4; transform: scale(0.75); }
 }
 
-.view { animation: view-in 200ms var(--ease); }
+@keyframes radar-ring {
+  0%   { transform: translate(-50%, -50%) scale(0.85); opacity: 0.55; }
+  100% { transform: translate(-50%, -50%) scale(1.95); opacity: 0; }
+}
+
+@keyframes logo-breathe {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28)); }
+  50%      { transform: scale(1.025); filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.34)); }
+}
+
+@keyframes phone-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+
+@keyframes modal-backdrop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes modal-pop-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.95); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.94); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes toast-out {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(8px) scale(0.95); }
+}
+
+@keyframes bar-slide-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes progress-shimmer {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes dropzone-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 224, 122, 0.18); }
+  50%      { box-shadow: 0 0 0 8px rgba(34, 224, 122, 0.04); }
+}
+
+@keyframes nav-item-in {
+  from { opacity: 0; transform: translateX(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes qr-reveal {
+  from { opacity: 0; transform: scale(0.93); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* Přechod obrazovek a postupný nástup karet */
+.view { animation: view-in 260ms var(--ease) both; }
+.view:not(.hidden) .home-hero { animation: card-rise 300ms var(--ease) both; }
+.view:not(.hidden) .dropzone { animation: card-rise 340ms var(--ease) 50ms both; }
+.view:not(.hidden) .group { animation: card-rise 360ms var(--ease) 90ms both; }
+.view:not(.hidden) .pair-card { animation: card-rise 320ms var(--ease) 40ms both; }
+.view:not(.hidden) .pair-qr { animation: qr-reveal 360ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both; }
+.view:not(.hidden) .rows .row { animation: card-rise 280ms var(--ease) both; }
+.view:not(.hidden) .rows .row:nth-child(2) { animation-delay: 40ms; }
+.view:not(.hidden) .rows .row:nth-child(3) { animation-delay: 80ms; }
+.view:not(.hidden) .rows .row:nth-child(4) { animation-delay: 120ms; }
+.view:not(.hidden) .quick-grid .quick-card:nth-child(1) { animation: card-rise 320ms var(--ease) 100ms both; }
+.view:not(.hidden) .quick-grid .quick-card:nth-child(2) { animation: card-rise 320ms var(--ease) 150ms both; }
+.view:not(.hidden) .quick-grid .quick-card:nth-child(3) { animation: card-rise 320ms var(--ease) 200ms both; }
+
+/* Dýchající logo na přehledu */
+.home-logo {
+  animation: logo-breathe 3.6s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
+/* Jemně plovoucí maketa telefonu */
+.device-phone .phone {
+  animation: phone-float 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Živý radarový indikátor v sekci Poblíž */
+#nearby-empty {
+  position: relative;
+  padding-left: 30px;
+}
+#nearby-empty::before,
+#nearby-empty::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+#nearby-empty::before {
+  background: var(--accent);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+#nearby-empty::after {
+  border: 1.5px solid var(--accent);
+  animation: radar-ring 1.9s ease-out infinite;
+}
+.app.collapsed #nearby-empty::before,
+.app.collapsed #nearby-empty::after {
+  display: none;
+}
+
+/* Pulzující tečky stavu */
 .pulse { animation: pulse 1.4s ease-in-out infinite; }
-.pair-progress i { transition: transform 1s linear; }
+.dot:not(.offline) {
+  box-shadow: 0 0 0 0 rgba(34, 224, 122, 0.35);
+  animation: pulse 2.2s ease-in-out infinite;
+}
+.dot.nearby {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.status-dot.online,
+.status-dot.nearby {
+  animation: pulse 2.0s ease-in-out infinite;
+}
+
+/* Klidný plynulý průběh párování a přenosů bez duhových efektů */
+.pair-progress i {
+  transition: transform 1s linear;
+  background: var(--accent);
+}
+.progress-track i {
+  transition: width 180ms ease-out;
+  background: var(--accent);
+}
+
+/* Plovoucí lišta přenosu */
+.transfer-bar:not(.hidden) {
+  animation: bar-slide-in 260ms var(--ease) both;
+}
+
+/* Modální dialog a toasty */
+.modal-backdrop:not(.hidden) {
+  animation: modal-backdrop-in 180ms ease both;
+}
+.modal-backdrop:not(.hidden) .modal-card {
+  animation: modal-pop-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.toast {
+  animation: toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.toast.toast-out {
+  animation: toast-out 220ms ease forwards;
+}
+
+/* Přetažení souboru */
+.dropzone {
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms var(--ease), box-shadow 200ms ease;
+}
+.dropzone.drag-over {
+  transform: scale(1.012);
+  animation: dropzone-glow 1.4s ease-in-out infinite;
+}
+
+/* Aktivní stav a nástup položek v postranním panelu */
+.devices .nav-btn {
+  animation: nav-item-in 220ms var(--ease) both;
+}
+.nav-btn {
+  position: relative;
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms var(--ease);
+}
+.nav-btn::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  transform: translateY(-50%) scaleY(0);
+  opacity: 0;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+}
+.nav-btn.active::before {
+  transform: translateY(-50%) scaleY(1);
+  opacity: 1;
+}
+.app.collapsed .nav-btn::before {
+  left: 2px;
+}
+.nav-btn:hover {
+  transform: translateX(2px);
+}
+.app.collapsed .nav-btn:hover {
+  transform: none;
+}
 
 /* Šířka panelu (při tažení myší bez animace, aby šla ruka s okrajem) */
-.app { transition: grid-template-columns 200ms var(--ease); }
-.drag-strip { transition: left 200ms var(--ease); }
-.resizer { transition: left 200ms var(--ease); }
+.app { transition: grid-template-columns 220ms var(--ease); }
+.drag-strip { transition: left 220ms var(--ease); }
+.resizer { transition: left 220ms var(--ease); }
 .app.resizing, .app.resizing .drag-strip, .app.resizing .resizer { transition: none; }
 
-.nav-btn, .icon-btn, .pill-btn, .row, .segmented button, .title-input {
-  transition: background-color 140ms ease, color 140ms ease;
+/* Mikro-interakce tlačítek a karet */
+.icon-btn, .pill-btn, .row, .segmented button, .title-input, .meta-pill {
+  transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease), box-shadow 180ms ease, filter 150ms ease;
 }
-.nav-btn:active, .icon-btn:active, .pill-btn:active { transform: scale(0.98); }
+.quick-card {
+  transition: background-color 160ms ease, transform 180ms var(--ease), box-shadow 200ms ease;
+}
+.quick-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+}
+.pill-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.meta-pill:hover {
+  transform: translateY(-1px);
+}
+.nav-btn:active, .icon-btn:active, .pill-btn:active, .quick-card:active {
+  transform: scale(0.97);
+}
 .resizer::after { transition: background-color 140ms ease; }
-.swatch { transition: transform 120ms ease; }
-input[type="radio"] { transition: border-color 140ms ease; }
+.swatch { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+input[type="radio"] { transition: border-color 140ms ease, background 140ms ease; }
 
-input.switch { transition: background-color 160ms ease; }
-input.switch::after { transition: left 160ms ease, background-color 160ms ease; }
+input.switch { transition: background-color 180ms ease; }
+input.switch::after { transition: left 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, transform 160ms ease; }
+input.switch:active::after { transform: scale(0.9); }
 
 /* Vypnuté animace (z nastavení nebo ze systému) */
 .no-motion *, .no-motion *::before, .no-motion *::after { animation: none !important; transition: none !important; }

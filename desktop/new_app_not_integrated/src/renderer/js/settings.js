@@ -1,9 +1,10 @@
-// Obrazovka Nastavení
+'use strict';
+
+// Obrazovka Nastavení (vzhled, okno, přenosy i identita počítače)
 (() => {
   const $ = (id) => document.getElementById(id);
-  const api = window.dropr; // most z preload.js (nemusí existovat při ladění v prohlížeči)
+  const api = window.dropr;
 
-  // ---------- Hodnoty ----------
   const KEY = 'dropr.settings';
   const DEFAULTS = {
     motion: true,
@@ -19,13 +20,16 @@
   const settings = { ...DEFAULTS, ...Store.getObject(KEY) };
   const save = () => Store.set(KEY, settings);
 
-  // Co se stane po změně dané volby
   const effects = {
     motion: () => document.documentElement.classList.toggle('no-motion', !settings.motion),
     accent: () => Theme.applyAccent(settings.accent),
     radius: () => Theme.applyRadius(settings.radius),
     zoom: () => api && api.setZoom(settings.zoom),
     alwaysOnTop: () => api && api.setAlwaysOnTop(settings.alwaysOnTop),
+    onExists: () => api && api.setOnExistsPolicy(settings.onExists),
+    downloadDir: () => {
+      if (api && settings.downloadDir) api.setDownloadDir(settings.downloadDir);
+    },
   };
 
   function change(key, value) {
@@ -35,19 +39,20 @@
     syncControls();
   }
 
-  // ---------- Ovládací prvky ----------
-  // Přepínače [data-setting] (checkbox)
+  // --- Přepínače [data-setting] ---
   document.querySelectorAll('input.switch[data-setting]').forEach((el) =>
-    el.addEventListener('change', () => change(el.dataset.setting, el.checked)));
+    el.addEventListener('change', () => change(el.dataset.setting, el.checked))
+  );
 
-  // Výběr z možností .segmented[data-setting]
+  // --- Výběr z možností .segmented[data-setting] ---
   document.querySelectorAll('.segmented[data-setting]').forEach((group) =>
     group.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-value]');
       if (b) change(group.dataset.setting, b.dataset.value);
-    }));
+    })
+  );
 
-  // Barvy zvýraznění
+  // --- Barvy zvýraznění ---
   const swatches = $('set-accent');
   Object.entries(Theme.ACCENTS).forEach(([key, a]) => {
     const b = document.createElement('button');
@@ -66,22 +71,66 @@
   });
 
   function syncControls() {
-    document.querySelectorAll('input.switch[data-setting]').forEach((el) => { el.checked = Boolean(settings[el.dataset.setting]); });
+    document.querySelectorAll('input.switch[data-setting]').forEach((el) => {
+      el.checked = Boolean(settings[el.dataset.setting]);
+    });
     document.querySelectorAll('.segmented[data-setting], .swatches').forEach((group) => {
       const key = group.dataset.setting || 'accent';
       group.querySelectorAll('[data-value]').forEach((b) =>
-        b.setAttribute('aria-checked', String(b.dataset.value === String(settings[key]))));
+        b.setAttribute('aria-checked', String(b.dataset.value === String(settings[key])))
+      );
     });
   }
 
-  // ---------- Postranní panel ----------
+  // --- Identita počítače ---
+  const nameInput = $('set-device-name');
+  const roomInput = $('set-room-code');
+  let nameTimer = null;
+
+  function renderIdentity(info) {
+    if (!info) return;
+    if (document.activeElement !== nameInput) nameInput.value = info.deviceName || '';
+    if (document.activeElement !== roomInput) roomInput.value = info.roomCode || '';
+    $('set-dropr-id').textContent = info.droprId || '–';
+    $('set-fp-short').textContent = UI.shortFp(info.fingerprintHex);
+    $('set-fp-short').title = info.fingerprintHex || '';
+    $('set-endpoint').textContent =
+      info.port > 0 ? `${info.localIp}:${info.port}` : info.localIp || '–';
+    if (info.downloadDir && !settings.downloadDir) {
+      defaultDir = info.downloadDir;
+      showDir();
+    }
+  }
+
+  nameInput.addEventListener('input', () => {
+    const val = nameInput.value.trim();
+    if (!val || !api) return;
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(() => api.setDeviceName(val), 350);
+  });
+
+  $('set-copy-id').addEventListener('click', () => {
+    UI.copyText(DroprApp.getState().info.droprId, 'Dropr ID zkopírováno');
+  });
+  $('set-copy-fp').addEventListener('click', () => {
+    UI.copyText(DroprApp.getState().info.fingerprintHex, 'SHA-256 otisk zkopírován');
+  });
+  $('set-room-save').addEventListener('click', async () => {
+    if (!api) return;
+    const saved = await api.setRoomCode(roomInput.value.trim());
+    roomInput.value = saved || '';
+    DroprApp.refreshInfo({ roomCode: saved || '' });
+    UI.toast(saved ? `Místnost ${saved} aktivní` : 'Filtr místnosti vypnut', 'ok', 2000);
+  });
+
+  // --- Postranní panel ---
   const swCollapsed = $('set-collapsed');
   swCollapsed.checked = Sidebar.isCollapsed();
   swCollapsed.addEventListener('change', () => Sidebar.setCollapsed(swCollapsed.checked));
   document.addEventListener('sidebar:change', (e) => { swCollapsed.checked = e.detail.collapsed; });
   $('set-reset-width').addEventListener('click', Sidebar.resetWidth);
 
-  // ---------- Složka pro přijaté soubory ----------
+  // --- Složka pro přijaté soubory ---
   const dirEl = $('set-dir');
   let defaultDir = '';
   const currentDir = () => settings.downloadDir || defaultDir;
@@ -92,11 +141,16 @@
   $('set-dir-change').addEventListener('click', async () => {
     if (!api) return;
     const picked = await api.pickFolder(currentDir());
-    if (picked) { change('downloadDir', picked); showDir(); }
+    if (picked) {
+      change('downloadDir', picked);
+      showDir();
+    }
   });
-  $('set-dir-open').addEventListener('click', () => { if (api && currentDir()) api.openFolder(currentDir()); });
+  $('set-dir-open').addEventListener('click', () => {
+    if (api && currentDir()) api.openFolder(currentDir());
+  });
 
-  // ---------- Obnovení výchozího nastavení (dvoukrokové) ----------
+  // --- Obnovení výchozího nastavení (dvoukrokové) ---
   const resetBtn = $('set-reset-all');
   let resetTimer = null;
   resetBtn.addEventListener('click', () => {
@@ -112,23 +166,33 @@
     clearTimeout(resetTimer);
     Store.remove(KEY);
     Store.remove('dropr.sidebar');
-    Store.remove('dropr.device');
-    if (api) { api.setZoom(1); api.setAlwaysOnTop(false); }
+    if (api) {
+      api.setZoom(1);
+      api.setAlwaysOnTop(false);
+      api.setOnExistsPolicy('ask');
+      api.setRoomCode('');
+      if (defaultDir) api.setDownloadDir(defaultDir);
+    }
     location.reload();
   });
 
-  // ---------- O aplikaci ----------
+  // --- O aplikaci ---
   if (api) {
     $('about-electron').textContent = api.electronVersion || '–';
     api.getVersion().then((v) => { $('about-version').textContent = v; }).catch(() => {});
-    api.getDefaultDownloadDir().then((d) => { defaultDir = d; showDir(); }).catch(() => {});
+    api.getDefaultDownloadDir().then((d) => {
+      defaultDir = d;
+      showDir();
+    }).catch(() => {});
   }
 
-  // ---------- Start ----------
+  document.addEventListener('dropr:state', (e) => renderIdentity(e.detail.info));
+
+  // --- Start ---
   Object.keys(effects).forEach((key) => {
-    // výchozí hodnoty, které nic nemění, se nemusí znovu použít
-    if (settings[key] !== DEFAULTS[key]) effects[key]();
+    if (settings[key] !== DEFAULTS[key] || key === 'onExists') effects[key]();
   });
   syncControls();
   showDir();
+  renderIdentity(DroprApp.getState().info);
 })();

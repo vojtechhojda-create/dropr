@@ -532,9 +532,8 @@ fun DroprAnimatedProgressBar(
             if (fillWidth > 0f) {
                 val fillBrush = Brush.horizontalGradient(
                     colors = listOf(
-                        accentColor.copy(alpha = 0.85f),
+                        accentColor.copy(alpha = 0.82f),
                         accentColor,
-                        StatusConnected,
                     ),
                     startX = 0f,
                     endX = size.width.coerceAtLeast(1f),
@@ -550,7 +549,7 @@ fun DroprAnimatedProgressBar(
                     val highlightBrush = Brush.linearGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color.White.copy(alpha = 0.34f),
+                            Color.White.copy(alpha = 0.22f),
                             Color.Transparent,
                         ),
                         start = Offset(centerX - bandWidth / 2f, 0f),

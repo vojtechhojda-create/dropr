@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Instalátor Dropr 1.0.0</title>
+  <style>
+    :root {
+      --bg: #0d1216;
+      --card: #12181d;
+      --card-2: #182026;
+      --text: #eef2f5;
+      --muted: #9aa7b2;
+      --accent: #42b883;
+      --accent-soft: #7dd1aa;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background:
+        linear-gradient(180deg, rgba(10, 14, 18, 0.45), rgba(10, 14, 18, 0.62)),
+        url("wallpaper.jpg") center / cover no-repeat;
+      overflow-x: hidden;
+    }
+
+    .wizard {
+      position: relative;
+      width: min(680px, 100%);
+      min-height: 510px;
+      border-radius: 26px;
+      background: rgba(16, 21, 26, 0.84);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.52);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: pop-in 380ms var(--ease) both;
+    }
+
+    .orb { display: none !important; }
+
+    .topbar {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: #0d1316;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: grid;
+      place-items: center;
+    }
+
+    .ver-pill {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--muted);
+    }
+
+    .stage {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      padding: 26px 32px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .step {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+      animation: slide-in 360ms var(--ease) both;
+    }
+    .step.active { display: flex; }
+
+    h1, h2 {
+      margin: 0;
+      font-size: 27px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .lead {
+      margin: 0;
+      max-width: 490px;
+      color: var(--muted);
+      font-size: 14.5px;
+      line-height: 1.55;
+    }
+
+    .hero-spinner {
+      position: relative;
+      width: 116px;
+      height: 116px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 4px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .hero-spinner::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      border-top-color: #42b883;
+      animation: spin 3.6s linear infinite;
+    }
+    .hero-core {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      background: #0d1316;
+      display: grid;
+      place-items: center;
+      animation: breathe 3.4s ease-in-out infinite;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .badge {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .badge.green { background: rgba(66, 184, 131, 0.14); color: var(--accent-soft); border-color: rgba(66, 184, 131, 0.3); }
+
+    /* Možnosti instalace */
+    .options {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      text-align: left;
+    }
+
+    .path-box {
+      padding: 12px 15px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .path-box small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .path-box code { display: block; font-size: 13px; color: var(--accent-soft); margin-top: 2px; font-family: Consolas, ui-monospace, monospace; }
+
+    .opt {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 15px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      transition: border-color 180ms ease, background-color 180ms ease, transform 180ms var(--ease);
+    }
+    .opt:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(66, 184, 131, 0.38); transform: translateX(2px); }
+    .opt input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+    .opt b { display: block; font-size: 13.5px; color: var(--text); }
+    .opt small { display: block; font-size: 12px; color: var(--muted); }
+
+    /* Průběh instalace */
+    .progress-wrap {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .bar-head span:last-child { color: var(--accent-soft); }
+    .bar-track {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: #42b883;
+      transition: width 240ms ease-out;
+    }
+
+    .install-log {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+      margin-top: 6px;
+    }
+    .log-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 13px;
+      border-radius: 13px;
+      font-size: 13px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      transition: all 240ms var(--ease);
+    }
+    .log-item.active {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+    .log-item.done {
+      color: var(--accent-soft);
+      background: rgba(66, 184, 131, 0.1);
+      border-color: rgba(66, 184, 131, 0.28);
+    }
+    .log-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.22);
+      flex-shrink: 0;
+    }
+    .log-item.active .log-dot { background: var(--accent-soft); animation: pulse 1.4s ease-in-out infinite; }
+    .log-item.done .log-dot { background: var(--accent); }
+
+    /* Hotovo checkmark */
+    .done-badge {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: rgba(66, 184, 131, 0.14);
+      border: 1.5px solid rgba(66, 184, 131, 0.5);
+      display: grid;
+      place-items: center;
+      animation: check-pop 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .done-badge svg path {
+      stroke-dasharray: 42;
+      stroke-dashoffset: 42;
+      animation: draw-check 480ms ease 180ms forwards;
+    }
+
+    .cmd-box {
+      width: 100%;
+      max-width: 520px;
+      padding: 12px 15px;
+      border-radius: 16px;
+      background: rgba(6, 10, 8, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      text-align: left;
+      font-size: 12.5px;
+      color: #a7f3d0;
+      font-family: Consolas, ui-monospace, monospace;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Spodní lišta */
+    .footer {
+      position: relative;
+      z-index: 2;
+      padding: 14px 26px 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .dots { display: flex; gap: 7px; }
+    .dot {
+      width: 8px; height: 8px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      transition: width 260ms var(--ease), background 200ms ease;
+    }
+    .dot.active {
+      width: 24px;
+      background: #42b883;
+    }
+
+    .btns { display: flex; gap: 10px; }
+    button {
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      border-radius: 999px;
+      padding: 10px 20px;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      transition: transform 150ms var(--ease), filter 150ms ease, background 150ms ease;
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); background: rgba(255, 255, 255, 0.11); }
+    button:active:not(:disabled) { transform: scale(0.96); }
+    button:disabled { opacity: 0.4; cursor: default; }
+
+    button.primary {
+      border: none;
+      background: #42b883;
+      color: #062116;
+      font-weight: 600;
+    }
+    button.primary:hover:not(:disabled) { filter: brightness(1.06); background: #42b883; }
+
+    @keyframes pop-in { from { opacity: 0; transform: translateY(18px) scale(0.95); } to { opacity: 1; transform: none; } }
+    @keyframes slide-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes spin-rev { to { transform: rotate(-360deg); } }
+    @keyframes drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(24px, 14px) scale(1.1); } }
+    @keyframes breathe { 0%, 100% { transform: scale(0.96); } 50% { transform: scale(1.04); } }
+    @keyframes shimmer { from { background-position: 0% 50%; } to { background-position: 240% 50%; } }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.72); } }
+    @keyframes check-pop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
+    @keyframes draw-check { to { stroke-dashoffset: 0; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wizard" role="dialog" aria-label="Instalátor Dropr">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">
+          <svg width="18" height="18" viewBox="0 0 64 64" fill="none">
+            <path d="M16 44a20 20 0 0 1 28-28" stroke="#42b883" stroke-width="7" stroke-linecap="round"/>
+            <path d="M48 20a20 20 0 0 1-28 28" stroke="#cbd5e1" stroke-width="7" stroke-linecap="round"/>
+            <path d="M24 40a10 10 0 0 1 14-14" stroke="#7dd1aa" stroke-width="6" stroke-linecap="round"/>
+          </svg>
+        </span>
+        Dropr Setup
+      </div>
+      <span class="ver-pill">Verze 1.0.0 · Windows</span>
+    </header>
+
+    <div class="stage">
+      <!-- KROK 1: UVÍTÁNÍ -->
+      <section class="step active" id="step-0">
+        <div class="hero-spinner" aria-hidden="true">
+          <div class="hero-core">
+            <svg width="42" height="42" viewBox="0 0 64 64" fill="none">
+              <path d="M14 46a22 22 0 0 1 32-32" stroke="#42b883" stroke-width="6.5" stroke-linecap="round"/>
+              <path d="M50 18a22 22 0 0 1-32 32" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round"/>
+              <path d="M23 41a11 11 0 0 1 16-16" stroke="#7dd1aa" stroke-width="5.5" stroke-linecap="round"/>
+              <path d="M41 23a11 11 0 0 1-16 16" stroke="#42b883" stroke-width="5.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+        <h1>Vítej v instalátoru Dropr</h1>
+        <p class="lead">Během chvíle nainstalujeme moderní desktopovou aplikaci Dropr pro šifrovaný přenos souborů mezi PC a telefonem — bez cloudu, účtu a reklam.</p>
+        <div class="badges">
+          <span class="badge">mTLS 1.3 E2E</span>
+          <span class="badge green">Animovaný tutoriál</span>
+          <span class="badge">QR &amp; mDNS</span>
+          <span class="badge">Bez cloudu</span>
+        </div>
+      </section>
+
+      <!-- KROK 2: NASTAVENÍ INSTALACE -->
+      <section class="step" id="step-1">
+        <h2>Možnosti instalace</h2>
+        <p class="lead">Zvol si, jak chceš Dropr na počítači nastavit. Vše lze později kdykoli změnit v Nastavení.</p>
+        <div class="options">
+          <div class="path-box">
+            <div>
+              <small>Cílová složka</small>
+              <code id="install-path">%LOCALAPPDATA%\Programs\Dropr</code>
+            </div>
+            <span class="badge">~180 MB</span>
+          </div>
+          <label class="opt">
+            <input type="checkbox" id="opt-desktop" checked>
+            <span><b>Vytvořit zástupce na ploše</b><small>Rychlý start přímo z pracovní plochy</small></span>
+          </label>
+          <label class="opt">
+            <input type="checkbox" id="opt-startmenu" checked>
+            <span><b>Přidat do nabídky Start</b><small>Snadné vyhledání Dropr přes klávesu Windows</small></span>
+          </label>
+          <label class="opt">
+            <input type="checkbox" id="opt-firewall" checked>
+            <span><b>Povolit místní síť ve Firewallu (privátní Wi-Fi)</b><small>Umožní automatické hledání telefonů v okolí</small></span>
+          </label>
+          <label class="opt">
+            <input type="checkbox" id="opt-launch" checked>
+            <span><b>Spustit Dropr i s animovaným tutoriálem po instalaci</b><small>Otevře uvítacího průvodce pro rychlé spárování</small></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- KROK 3: INSTALACE -->
+      <section class="step" id="step-2">
+        <h2 id="inst-title">Instaluji Dropr…</h2>
+        <p class="lead" id="inst-sub">Připravuji moderní desktopovou aplikaci a šifrovací moduly.</p>
+        <div class="progress-wrap">
+          <div class="bar-head">
+            <span id="inst-stage-label">Ověřuji prostředí…</span>
+            <span id="inst-percent">0 %</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" id="inst-bar"></div></div>
+        </div>
+        <div class="install-log" id="inst-log">
+          <div class="log-item" data-i="0"><span class="log-dot"></span>Ověření Windows prostředí a Node.js</div>
+          <div class="log-item" data-i="1"><span class="log-dot"></span>Rozbalení moderního jádra Dropr Desktop</div>
+          <div class="log-item" data-i="2"><span class="log-dot"></span>Příprava mTLS 1.3 certifikátů a QR modulu</div>
+          <div class="log-item" data-i="3"><span class="log-dot"></span>Nastavení zástupců a privátní Wi-Fi sítě</div>
+          <div class="log-item" data-i="4"><span class="log-dot"></span>Aktivace animovaného úvodu a tutoriálu</div>
+        </div>
+      </section>
+
+      <!-- KROK 4: HOTOVO -->
+      <section class="step" id="step-3">
+        <div class="done-badge" aria-hidden="true">
+          <svg width="46" height="46" viewBox="0 0 46 46" fill="none">
+            <path d="M11 24l8.5 8.5L35 15" stroke="#42b883" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h2>Dropr je připraven!</h2>
+        <p class="lead">Toto je interaktivní náhled vlastního instalátoru. Pro skutečnou instalaci na Windows rozbal balíček <strong>dropr-pc-setup-1.0.0.zip</strong> a spusť <strong>Install-Dropr.bat</strong>.</p>
+        <div class="cmd-box">
+          <span id="ps-cmd">.\installer\Install-Dropr.bat</span>
+          <button type="button" id="copy-cmd" style="padding:6px 12px;font-size:12px;">Kopírovat</button>
+        </div>
+        <div class="badges" id="done-summary"></div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <div class="dots" aria-hidden="true">
+        <span class="dot active"></span>
+        <span class="dot"></span>
+        <span class="dot"></span>
+        <span class="dot"></span>
+      </div>
+      <div class="btns">
+        <button type="button" id="btn-back" disabled>Zpět</button>
+        <button type="button" class="primary" id="btn-next">Pokračovat</button>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    const steps = Array.from(document.querySelectorAll('.step'));
+    const dots = Array.from(document.querySelectorAll('.dot'));
+    const btnBack = document.getElementById('btn-back');
+    const btnNext = document.getElementById('btn-next');
+    let current = 0;
+    let installing = false;
+
+    const labels = [
+      'Ověřuji prostředí…',
+      'Rozbaluji soubory Dropr Desktop…',
+      'Připravuji mTLS 1.3 a QR generátor…',
+      'Vytvářím zástupce a pravidla sítě…',
+      'Dokončuji instalaci a tutoriál…'
+    ];
+
+    function show(idx) {
+      current = idx;
+      steps.forEach((s, i) => s.classList.toggle('active', i === idx));
+      dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+      btnBack.disabled = idx === 0 || installing || idx === 3;
+      btnNext.disabled = installing;
+      if (idx === 0) btnNext.textContent = 'Pokračovat';
+      else if (idx === 1) btnNext.textContent = 'Nainstalovat Dropr';
+      else if (idx === 2) btnNext.textContent = 'Instaluji…';
+      else btnNext.textContent = 'Znovu přehrát animaci';
+    }
+
+    function runInstallAnimation() {
+      installing = true;
+      show(2);
+      const bar = document.getElementById('inst-bar');
+      const pct = document.getElementById('inst-percent');
+      const lbl = document.getElementById('inst-stage-label');
+      const items = Array.from(document.querySelectorAll('.log-item'));
+      items.forEach((it) => it.classList.remove('active', 'done'));
+      bar.style.width = '0%';
+      pct.textContent = '0 %';
+
+      let p = 0;
+      const timer = setInterval(() => {
+        p = Math.min(100, p + Math.floor(Math.random() * 5 + 3));
+        bar.style.width = p + '%';
+        pct.textContent = p + ' %';
+        const stage = Math.min(4, Math.floor(p / 20));
+        lbl.textContent = labels[stage];
+        items.forEach((it, i) => {
+          it.classList.toggle('done', i < stage || p === 100);
+          it.classList.toggle('active', i === stage && p < 100);
+        });
+        if (p >= 100) {
+          clearInterval(timer);
+          installing = false;
+          const summary = document.getElementById('done-summary');
+          summary.innerHTML = '';
+          if (document.getElementById('opt-desktop').checked) summary.innerHTML += '<span class="badge">Zástupce na ploše</span>';
+          if (document.getElementById('opt-startmenu').checked) summary.innerHTML += '<span class="badge">Nabídka Start</span>';
+          if (document.getElementById('opt-firewall').checked) summary.innerHTML += '<span class="badge green">Firewall OK</span>';
+          if (document.getElementById('opt-launch').checked) summary.innerHTML += '<span class="badge">Tutoriál připraven</span>';
+          setTimeout(() => show(3), 420);
+        }
+      }, 95);
+    }
+
+    btnNext.addEventListener('click', () => {
+      if (current === 0) show(1);
+      else if (current === 1) runInstallAnimation();
+      else if (current === 3) show(0);
+    });
+
+    btnBack.addEventListener('click', () => {
+      if (current === 1) show(0);
+    });
+
+    document.getElementById('copy-cmd').addEventListener('click', async (e) => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById('ps-cmd').textContent);
+        e.target.textContent = 'Zkopírováno!';
+        setTimeout(() => { e.target.textContent = 'Kopírovat'; }, 1800);
+      } catch (_) {}
+    });
+  </script>
+</body>
+</html>

@@ -1,11 +1,11 @@
 // Barva zvýraznění a zaoblení – načítá se v <head>, aby při startu nic neblikalo
 const Theme = (() => {
   const ACCENTS = {
-    green:  { label: 'Zelená',   color: '#22e07a', on: '#052e16' },
-    blue:   { label: 'Modrá',    color: '#4da3ff', on: '#04203f' },
-    purple: { label: 'Fialová',  color: '#a78bfa', on: '#1a1040' },
-    orange: { label: 'Oranžová', color: '#ff9f43', on: '#3a1c00' },
-    pink:   { label: 'Růžová',   color: '#ff6ba6', on: '#3f0a22' },
+    green:  { label: 'Šalvěj',   color: '#42b883', on: '#081c14' },
+    blue:   { label: 'Břidlice', color: '#5c8fb8', on: '#071420' },
+    purple: { label: 'Levandule',color: '#887fb3', on: '#121021' },
+    orange: { label: 'Jantar',   color: '#c98a4b', on: '#241406' },
+    pink:   { label: 'Růžová',   color: '#b87285', on: '#260d14' },
   };
   const RADII = {
     small:  { panel: 12, card: 12, item: 8 },

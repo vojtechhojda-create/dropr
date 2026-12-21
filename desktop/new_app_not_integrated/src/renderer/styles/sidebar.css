@@ -4,6 +4,9 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  background: rgba(13, 18, 22, 0.62);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 /* Horní část panelu (taháním se přesouvá okno) */

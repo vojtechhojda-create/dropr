@@ -336,4 +336,146 @@
     <string name="labs_diag_peers">Zařízení v okolí</string>
     <string name="labs_diag_fingerprint">Otisk SHA-256</string>
     <string name="labs_diag_unavailable">Nedostupné</string>
+
+    <!-- Zjednodušené párování a spodní panel -->
+    <string name="nav_quick_pair">Rychle spárovat</string>
+    <string name="pair_tab_qr_short">QR kód</string>
+    <string name="pair_tab_manual_short">Kód</string>
+    <string name="pair_tab_hotspot_short">Hotspot</string>
+    <string name="pair_nearby_found_title">Nalezeno v okolí</string>
+    <string name="pair_nearby_one_tap_hint">Klepni a spáruj jedním dotykem</string>
+    <string name="pair_share_link">Sdílet odkaz</string>
+    <string name="pair_refresh_qr">Nový QR kód</string>
+    <string name="pair_paste_and_connect">Vložit ze schránky a připojit</string>
+    <string name="pair_clipboard_empty">Ve schránce není žádný párovací odkaz Dropr.</string>
+    <string name="pair_advanced_manual">Pokročilé zadání (IP a port)</string>
+    <string name="pair_hotspot_starting">Zapínám offline hotspot…</string>
+    <string name="pair_qr_generating">Generuji párovací kód…</string>
+    <string name="pair_link_hint_short">Stačí zkopírovat odkaz z druhého zařízení a vložit ho jedním klepnutím.</string>
+    <string name="pair_id_copied">Dropr ID zkopírováno</string>
+    <string name="pair_no_wifi_hint">Pro QR párování se připoj ke stejné Wi-Fi nebo použij záložku Hotspot.</string>
+
+    <!-- Vylepšený vysouvací panel, skenování a Dropr Labs -->
+    <string name="sheet_scan_active_hint">Hledám zařízení na stejné Wi-Fi… Klepni na zařízení níže pro okamžité odeslání.</string>
+    <string name="sheet_devices_found_count">Nalezeno: %1$d</string>
+    <string name="sheet_quick_qr_cta">Sdílet přes QR web</string>
+    <string name="qr_scanner_zoom_1x">1×</string>
+    <string name="qr_scanner_zoom_2x">2×</string>
+    <string name="qr_scanner_focus_hint">Klepnutím zaostříš</string>
+    <string name="labs_room_share_code">Sdílet kód místnosti</string>
+    <string name="labs_room_paste">Vložit kód</string>
+    <string name="labs_room_same_room_badge">Stejná místnost</string>
+    <string name="labs_room_peers_in_room">Zařízení ve stejné místnosti: %1$d</string>
+    <string name="labs_apk_sort_name">Název</string>
+    <string name="labs_apk_sort_size">Velikost</string>
+    <string name="labs_apk_refresh">Obnovit seznam aplikací</string>
+    <string name="labs_diag_copy_all">Zkopírovat diagnostiku</string>
+    <string name="labs_diag_copied">Diagnostika zkopírována</string>
+    <string name="labs_qr_paste">Vložit ze schránky</string>
+    <string name="labs_qr_share">Sdílet text</string>
+    <string name="labs_qr_char_count">%1$d / 500</string>
+    <string name="labs_room_rescan">Hledat znovu</string>
+
+    <!-- NFC, offline hotspot bez mobilních dat a animované stavy -->
+    <string name="devices_searching_title">Hledám zařízení v okolí…</string>
+    <string name="devices_searching_body">Otevři Dropr na druhém zařízení na stejné Wi-Fi, přilož NFC nebo naskenuj QR kód.</string>
+    <string name="devices_sleep_wake_hint">Klepni pro probuzení</string>
+    <string name="sheet_quick_scan_qr">Naskenovat QR</string>
+    <string name="sheet_offline_hotspot_cta">Offline hotspot</string>
+    <string name="sheet_offline_hotspot_desc">Přímé spojení bez Wi-Fi a bez mobilních dat</string>
+    <string name="sheet_offline_hotspot_no_data_badge">Offline · bez mobilních dat</string>
+    <string name="sheet_nfc_ready_pill">NFC připraveno · přilož telefon nebo tag</string>
+    <string name="pair_hotspot_no_data_badge">Bez mobilních dat</string>
+    <string name="pair_hotspot_no_data_note">Offline hotspot vytváří čistě lokální Wi-Fi spojení a nikdy nesdílí ani nepoužívá mobilní data. (Android nedovoluje aplikacím přepnout systémová mobilní data za tebe.)</string>
+    <string name="sheet_hotspot_scan_hint">Na druhém telefonu naskenuj tento QR kód nebo přilož NFC.</string>
+    <string name="sheet_hotspot_no_wifi_hint">Nejste na stejné Wi-Fi? Zapni offline hotspot (bez mobilních dat) a druhý telefon ho jednoduše naskenuje.</string>
+    <string name="sheet_dock_scan">QR sken</string>
+    <string name="sheet_dock_hotspot">Hotspot</string>
+    <string name="sheet_dock_qr_web">QR web</string>
+    <string name="sheet_dock_stop">Stop</string>
+
+    <!-- Dropr Labs Hub + 9 nových nástrojů (bez #8 Local Vault) -->
+    <string name="labs_back_to_hub">Zpět</string>
+    <string name="labs_section_core">Základní</string>
+    <string name="labs_section_new">Nové nástroje</string>
+    <string name="labs_tool_room">Dropr Místnost</string>
+    <string name="labs_tool_room_desc">Skupinový kód na Wi-Fi</string>
+    <string name="labs_tool_apk">APK Extraktor</string>
+    <string name="labs_tool_apk_desc">Sdílení aplikací</string>
+    <string name="labs_tool_qr">QR Generátor</string>
+    <string name="labs_tool_qr_desc">Text nebo odkaz do QR</string>
+    <string name="labs_tool_diag">Diagnostika</string>
+    <string name="labs_tool_diag_desc">IP, port a otisk</string>
+
+    <string name="labs_tool_clipboard">Schránka LAN</string>
+    <string name="labs_tool_clipboard_desc">Odeslání textu ze schránky</string>
+    <string name="labs_tool_chat">Chat v místnosti</string>
+    <string name="labs_tool_chat_desc">Offline skupinové zprávy</string>
+    <string name="labs_tool_remote">Ovladač PC</string>
+    <string name="labs_tool_remote_desc">Touchpad a média</string>
+    <string name="labs_tool_scan">Scan-to-PC</string>
+    <string name="labs_tool_scan_desc">Dokument do PDF/JPG</string>
+    <string name="labs_tool_wifi_qr">Wi-Fi QR karta</string>
+    <string name="labs_tool_wifi_qr_desc">Sdílení Wi-Fi bez psaní</string>
+    <string name="labs_tool_autodrop">Auto Photo Drop</string>
+    <string name="labs_tool_autodrop_desc">Dávka fotek bez duplicit</string>
+    <string name="labs_tool_speedtest">LAN Speedtest</string>
+    <string name="labs_tool_speedtest_desc">Rychlost a odezva</string>
+    <string name="labs_tool_drive">Mini LAN Drive</string>
+    <string name="labs_tool_drive_desc">Webový disk s PINem</string>
+    <string name="labs_tool_prep">Drop Prep</string>
+    <string name="labs_tool_prep_desc">Bez EXIF, zmenšení a ZIP</string>
+
+    <string name="labs_clip_read">Načíst schránku</string>
+    <string name="labs_clip_send">Poslat na zařízení</string>
+    <string name="labs_clip_empty">Schránka je prázdná</string>
+    <string name="labs_clip_history">Nedávné úryvky</string>
+
+    <string name="labs_chat_no_room">Nejprve vytvoř nebo připoj místnost v Dropr Místnost.</string>
+    <string name="labs_chat_input_hint">Napiš zprávu…</string>
+    <string name="labs_chat_send">Odeslat</string>
+    <string name="labs_chat_empty">Zatím žádné zprávy v místnosti.</string>
+
+    <string name="labs_remote_trackpad">Plocha touchpadu</string>
+    <string name="labs_remote_left">Levé</string>
+    <string name="labs_remote_right">Pravé</string>
+    <string name="labs_remote_last_cmd">Odesláno: %1$s</string>
+    <string name="labs_remote_target_hint">Odesílá příkaz přes textový kanál Dropr</string>
+
+    <string name="labs_scan_camera">Kamera</string>
+    <string name="labs_scan_gallery">Galerie</string>
+    <string name="labs_scan_bw">Černobíle</string>
+    <string name="labs_scan_pdf">Uložit jako PDF</string>
+    <string name="labs_scan_send">Poslat přes Dropr</string>
+    <string name="labs_scan_denied">Oprávnění ke kameře zamítnuto</string>
+
+    <string name="labs_wifi_ssid">Název sítě (SSID)</string>
+    <string name="labs_wifi_password">Heslo</string>
+    <string name="labs_wifi_hidden">Skrytá síť</string>
+    <string name="labs_wifi_copy_payload">Kopírovat QR text</string>
+
+    <string name="labs_autodrop_pick">Vybrat fotky</string>
+    <string name="labs_autodrop_send">Odeslat frontu (%1$d)</string>
+    <string name="labs_autodrop_clear_history">Vynulovat historii</string>
+    <string name="labs_autodrop_skipped">Přeskočeno duplicit: %1$d</string>
+
+    <string name="labs_speed_start">Spustit test</string>
+    <string name="labs_speed_running">Měřím…</string>
+    <string name="labs_speed_avg">Průměr</string>
+    <string name="labs_speed_peak">Maximum</string>
+    <string name="labs_speed_latency">Odezva</string>
+    <string name="labs_speed_jitter">Jitter</string>
+
+    <string name="labs_drive_pick">Vybrat soubory a spustit</string>
+    <string name="labs_drive_stop">Zastavit server</string>
+    <string name="labs_drive_pin">PIN</string>
+    <string name="labs_drive_downloads">Stažení: %1$d</string>
+    <string name="labs_drive_no_wifi">Pro Mini LAN Drive se připoj k Wi-Fi.</string>
+
+    <string name="labs_prep_pick">Vybrat fotky nebo soubory</string>
+    <string name="labs_prep_strip_exif">Odebrat EXIF / GPS</string>
+    <string name="labs_prep_zip">Zabalit do ZIP</string>
+    <string name="labs_prep_resize_orig">Originál</string>
+    <string name="labs_prep_send">Připravit a odeslat</string>
+    <string name="labs_prep_selected">Vybráno: %1$d</string>
 </resources>

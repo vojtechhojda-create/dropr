@@ -128,7 +128,10 @@ class DroprViewModel(
     }
 
     fun selectTab(tab: MainTab) {
-        _selectedTab.value = tab
+        if (_selectedTab.value != tab) {
+            _selectedTab.value = tab
+            app.haptics.click(preferences.value.hapticsEnabled)
+        }
     }
 
     fun ensureForegroundNetworkServices() {
@@ -285,7 +288,7 @@ class DroprViewModel(
         app.haptics.tick(preferences.value.hapticsEnabled)
         scanTimerJob?.cancel()
         if (route == TransferRoute.NEARBY) {
-            app.nsdManager.startDiscovery()
+            app.nsdManager.startDiscovery(clearExisting = false)
             scanTimerJob = viewModelScope.launch {
                 var remaining = TransferStateMachine.NEARBY_SCAN_SECONDS
                 while (remaining > 0) {
@@ -520,6 +523,17 @@ class DroprViewModel(
         }
     }
 
+    fun rescanNearbyNow() {
+        app.haptics.click(preferences.value.hapticsEnabled)
+        viewModelScope.launch(Dispatchers.IO) {
+            val port = app.p2pEngine.listeningPort.value ?: app.p2pEngine.startServer()
+            if (port != null && _isWifiConnected.value) {
+                app.nsdManager.registerService(port)
+                app.nsdManager.startDiscovery(clearExisting = false)
+            }
+        }
+    }
+
     fun setLabsRoomCode(code: String?) {
         _activeRoomCode.value = code
         app.nsdManager.setActiveRoomCode(code)
@@ -548,6 +562,10 @@ class DroprViewModel(
 
     fun openPairingSheet() {
         _showPairingSheet.value = true
+        refreshPairingTicket()
+    }
+
+    fun refreshPairingTicket() {
         viewModelScope.launch {
             val (port, ip) = withContext(Dispatchers.IO) {
                 app.p2pEngine.startServer() to LocalIpResolver.findLocalWifiIpv4()

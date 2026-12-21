@@ -1,10 +1,16 @@
 {
   "name": "dropr",
   "productName": "Dropr",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Dropr pro Windows",
   "main": "src/main/index.js",
   "private": true,
-  "scripts": { "start": "electron ." },
-  "devDependencies": { "electron": "^33.0.0" }
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/core.test.js",
+    "dist:win": "npx --yes electron-builder --win --config installer/electron-builder.yml"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
 }

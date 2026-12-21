@@ -1,0 +1,25 @@
+appId: com.dropr.desktop
+productName: Dropr
+copyright: Copyright © Dropr
+directories:
+  output: dist-installer
+  buildResources: installer
+files:
+  - src/**/*
+  - package.json
+  - README.md
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Dropr-Setup-${version}.exe
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Dropr
+  language: 1029
+  include: installer/nsis-custom.nsh

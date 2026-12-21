@@ -1,11 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -25,17 +25,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.example.core.storage.DeviceKind
+import com.example.ui.theme.DroprCyan
+import com.example.ui.theme.DroprEmerald
+import com.example.ui.theme.DroprEmeraldBright
+import com.example.ui.theme.DroprViolet
 import com.example.ui.theme.StatusConnected
 import com.example.ui.theme.StatusMuted
 
 /**
- * Device type badge with distinct shape silhouette per Dropr spec:
- * circle = phone, rounded rectangle = tablet, square = desktop/PC.
+ * Device type badge with distinct shape silhouette and fixed brand accent per device kind:
+ * circle = phone (cyan), rounded rectangle = tablet (violet), square = desktop/PC (emerald).
  */
 @Composable
 fun DeviceShapeIcon(
@@ -43,22 +50,22 @@ fun DeviceShapeIcon(
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
-    val (shape: Shape, icon) = when (kind) {
-        DeviceKind.PHONE -> CircleShape to Icons.Outlined.Smartphone
-        DeviceKind.TABLET -> RoundedCornerShape(14.dp) to Icons.Outlined.TabletAndroid
-        DeviceKind.DESKTOP -> RoundedCornerShape(6.dp) to Icons.Outlined.Computer
+    val (shape: Shape, icon, accent) = when (kind) {
+        DeviceKind.PHONE -> Triple(CircleShape, Icons.Outlined.Smartphone, DroprCyan)
+        DeviceKind.TABLET -> Triple(RoundedCornerShape(14.dp), Icons.Outlined.TabletAndroid, DroprViolet)
+        DeviceKind.DESKTOP -> Triple(RoundedCornerShape(8.dp), Icons.Outlined.Computer, DroprEmerald)
     }
     Box(
         modifier = modifier
             .size(44.dp)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(accent.copy(alpha = 0.13f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = accent,
             modifier = Modifier.size(22.dp),
         )
     }
@@ -91,31 +98,49 @@ fun StatusDotLabel(
     }
 }
 
-/** Subtle radar pulse dot shown only as live feedback during Nearby NSD scanning. */
+/** Soft calm breathing live status dot. */
 @Composable
 fun RadarPulseDot(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "radar")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
+    val transition = rememberInfiniteTransition(label = "live_status_dot")
+    val scale by transition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.15f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200),
-            repeatMode = RepeatMode.Restart,
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
         ),
-        label = "radarPulse",
+        label = "dot_scale",
     )
-    Canvas(modifier = modifier.size(20.dp)) {
-        val center = this.center
-        val maxR = size.minDimension / 2f
-        drawCircle(
-            color = StatusConnected.copy(alpha = (1f - progress) * 0.45f),
-            radius = maxR * progress,
-            center = center,
+    val glowAlpha by transition.animateFloat(
+        initialValue = 0.16f,
+        targetValue = 0.34f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "dot_glow",
+    )
+    Box(
+        modifier = modifier.size(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .scale(scale)
+                .alpha(glowAlpha)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(DroprEmeraldBright, Color.Transparent),
+                    ),
+                ),
         )
-        drawCircle(
-            color = StatusConnected,
-            radius = 4.dp.toPx(),
-            center = center,
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(DroprEmeraldBright),
         )
     }
 }

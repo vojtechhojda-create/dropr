@@ -224,9 +224,6 @@ fun SettingsScreen(
                     SettingsToggleRow(
                         icon = Icons.Outlined.PowerSettingsNew,
                         title = stringResource(R.string.settings_power_title),
-                        subtitle = stringResource(
-                            if (isAwake) R.string.settings_power_desc_on else R.string.settings_power_desc_off
-                        ),
                         checked = isAwake,
                         onCheckedChange = { onTogglePower() },
                         testTag = "settings_power_switch",
@@ -259,12 +256,6 @@ fun SettingsScreen(
                         onClick = { onSelectPolicy(ReceivePolicy.NEARBY_EVERYONE) },
                         testTag = "policy_nearby_radio",
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.settings_identity_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
 
@@ -282,7 +273,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(12.dp))
                     StorageOptionRow(
                         title = stringResource(R.string.settings_storage_mode_downloads),
-                        subtitle = stringResource(R.string.settings_storage_mode_downloads_desc),
+                        subtitle = null,
                         selected = preferences.saveMode == SaveDestinationMode.DOWNLOADS,
                         onClick = { onSelectSaveMode(SaveDestinationMode.DOWNLOADS) },
                         testTag = "storage_mode_downloads_radio",
@@ -290,7 +281,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(6.dp))
                     StorageOptionRow(
                         title = stringResource(R.string.settings_storage_mode_by_type),
-                        subtitle = stringResource(R.string.settings_storage_default),
+                        subtitle = null,
                         selected = preferences.saveMode == SaveDestinationMode.BY_TYPE,
                         onClick = { onSelectSaveMode(SaveDestinationMode.BY_TYPE) },
                         testTag = "storage_mode_by_type_radio",
@@ -298,8 +289,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(6.dp))
                     StorageOptionRow(
                         title = stringResource(R.string.settings_storage_mode_custom),
-                        subtitle = preferences.saveFolderLabel
-                            ?: stringResource(R.string.settings_storage_mode_custom_desc),
+                        subtitle = preferences.saveFolderLabel,
                         selected = preferences.saveMode == SaveDestinationMode.CUSTOM_FOLDER,
                         onClick = {
                             if (preferences.saveTreeUri.isNullOrBlank()) {
@@ -355,7 +345,6 @@ fun SettingsScreen(
                     SettingsToggleRow(
                         icon = Icons.Outlined.Vibration,
                         title = stringResource(R.string.settings_haptics_toggle),
-                        subtitle = stringResource(R.string.settings_haptics_desc),
                         checked = preferences.hapticsEnabled,
                         onCheckedChange = onToggleHaptics,
                         testTag = "settings_haptics_switch",
@@ -364,7 +353,6 @@ fun SettingsScreen(
                     SettingsToggleRow(
                         icon = Icons.Outlined.Fingerprint,
                         title = stringResource(R.string.settings_biometric_toggle),
-                        subtitle = stringResource(R.string.settings_biometric_desc),
                         checked = preferences.biometricUnknownSender,
                         onCheckedChange = onToggleBiometrics,
                         testTag = "settings_biometric_switch",
@@ -388,17 +376,11 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp),
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.qr_scanner_action),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_qr_shortcut_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.qr_scanner_action),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                             contentDescription = null,
@@ -409,7 +391,6 @@ fun SettingsScreen(
                     SettingsToggleRow(
                         icon = Icons.Outlined.Science,
                         title = stringResource(R.string.labs_toggle_title),
-                        subtitle = stringResource(R.string.labs_toggle_desc),
                         checked = preferences.droprLabsEnabled,
                         onCheckedChange = onToggleLabs,
                         testTag = "settings_labs_switch",
@@ -456,18 +437,12 @@ fun SettingsScreen(
                             modifier = Modifier.size(21.dp),
                         )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.settings_about_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_about_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.settings_about_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -612,7 +587,7 @@ private fun PolicyOptionRow(
 @Composable
 private fun StorageOptionRow(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     selected: Boolean,
     onClick: () -> Unit,
     testTag: String,
@@ -633,8 +608,8 @@ private fun StorageOptionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = selected, onClick = onClick)
@@ -646,13 +621,15 @@ private fun StorageOptionRow(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -662,7 +639,6 @@ private fun StorageOptionRow(
 private fun SettingsToggleRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     testTag: String,
@@ -678,14 +654,11 @@ private fun SettingsToggleRow(
             tint = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(21.dp),
         )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,

@@ -336,4 +336,146 @@
     <string name="labs_diag_peers">Nearby peers</string>
     <string name="labs_diag_fingerprint">SHA-256 fingerprint</string>
     <string name="labs_diag_unavailable">Unavailable</string>
+
+    <!-- Simplified pairing and bottom bar -->
+    <string name="nav_quick_pair">Quick pair</string>
+    <string name="pair_tab_qr_short">QR code</string>
+    <string name="pair_tab_manual_short">Code</string>
+    <string name="pair_tab_hotspot_short">Hotspot</string>
+    <string name="pair_nearby_found_title">Found nearby</string>
+    <string name="pair_nearby_one_tap_hint">Tap to pair in one step</string>
+    <string name="pair_share_link">Share link</string>
+    <string name="pair_refresh_qr">New QR code</string>
+    <string name="pair_paste_and_connect">Paste from clipboard &amp; connect</string>
+    <string name="pair_clipboard_empty">No Dropr pairing link found in clipboard.</string>
+    <string name="pair_advanced_manual">Advanced (IP &amp; port)</string>
+    <string name="pair_hotspot_starting">Starting offline hotspot…</string>
+    <string name="pair_qr_generating">Generating pairing code…</string>
+    <string name="pair_link_hint_short">Copy the link on the other device and paste it here in one tap.</string>
+    <string name="pair_id_copied">Dropr ID copied</string>
+    <string name="pair_no_wifi_hint">Connect both devices to the same Wi-Fi, or switch to the Hotspot tab.</string>
+
+    <!-- Enhanced share sheet, scanner, and Dropr Labs -->
+    <string name="sheet_scan_active_hint">Scanning your Wi-Fi for Dropr devices… Tap one below to send immediately.</string>
+    <string name="sheet_devices_found_count">Found: %1$d</string>
+    <string name="sheet_quick_qr_cta">Share via QR web</string>
+    <string name="qr_scanner_zoom_1x">1×</string>
+    <string name="qr_scanner_zoom_2x">2×</string>
+    <string name="qr_scanner_focus_hint">Tap to focus</string>
+    <string name="labs_room_share_code">Share room code</string>
+    <string name="labs_room_paste">Paste code</string>
+    <string name="labs_room_same_room_badge">Same room</string>
+    <string name="labs_room_peers_in_room">Peers in this room: %1$d</string>
+    <string name="labs_apk_sort_name">Name</string>
+    <string name="labs_apk_sort_size">Size</string>
+    <string name="labs_apk_refresh">Refresh app list</string>
+    <string name="labs_diag_copy_all">Copy diagnostics</string>
+    <string name="labs_diag_copied">Diagnostics copied</string>
+    <string name="labs_qr_paste">Paste clipboard</string>
+    <string name="labs_qr_share">Share text</string>
+    <string name="labs_qr_char_count">%1$d / 500</string>
+    <string name="labs_room_rescan">Scan again</string>
+
+    <!-- NFC, offline hotspot without mobile data, and animated states -->
+    <string name="devices_searching_title">Searching for nearby devices…</string>
+    <string name="devices_searching_body">Open Dropr on another device on the same Wi-Fi, tap NFC, or scan a QR code.</string>
+    <string name="devices_sleep_wake_hint">Tap to wake up</string>
+    <string name="sheet_quick_scan_qr">Scan QR</string>
+    <string name="sheet_offline_hotspot_cta">Offline hotspot</string>
+    <string name="sheet_offline_hotspot_desc">Direct link without Wi-Fi or mobile data</string>
+    <string name="sheet_offline_hotspot_no_data_badge">Offline · no mobile data</string>
+    <string name="sheet_nfc_ready_pill">NFC ready · tap a phone or tag</string>
+    <string name="pair_hotspot_no_data_badge">No mobile data</string>
+    <string name="pair_hotspot_no_data_note">This offline hotspot creates a purely local Wi-Fi link and never shares or uses mobile data. (Android prevents apps from toggling system mobile data directly.)</string>
+    <string name="sheet_hotspot_scan_hint">Scan this QR code or tap NFC on the other phone.</string>
+    <string name="sheet_hotspot_no_wifi_hint">Not on the same Wi-Fi? Start an offline hotspot (no mobile data) so the other device can scan and connect.</string>
+    <string name="sheet_dock_scan">Scan QR</string>
+    <string name="sheet_dock_hotspot">Hotspot</string>
+    <string name="sheet_dock_qr_web">QR web</string>
+    <string name="sheet_dock_stop">Stop</string>
+
+    <!-- Dropr Labs Hub + 9 new tools (no #8 Local Vault) -->
+    <string name="labs_back_to_hub">Back</string>
+    <string name="labs_section_core">Core</string>
+    <string name="labs_section_new">New tools</string>
+    <string name="labs_tool_room">Dropr Room</string>
+    <string name="labs_tool_room_desc">Group code on Wi-Fi</string>
+    <string name="labs_tool_apk">APK Extractor</string>
+    <string name="labs_tool_apk_desc">Share installed apps</string>
+    <string name="labs_tool_qr">QR Generator</string>
+    <string name="labs_tool_qr_desc">Text or link to QR</string>
+    <string name="labs_tool_diag">Diagnostics</string>
+    <string name="labs_tool_diag_desc">IP, port &amp; fingerprint</string>
+
+    <string name="labs_tool_clipboard">Clipboard Sync</string>
+    <string name="labs_tool_clipboard_desc">Send clipboard over LAN</string>
+    <string name="labs_tool_chat">Room Chat</string>
+    <string name="labs_tool_chat_desc">Offline group messages</string>
+    <string name="labs_tool_remote">PC Remote</string>
+    <string name="labs_tool_remote_desc">Trackpad &amp; media keys</string>
+    <string name="labs_tool_scan">Scan-to-PC</string>
+    <string name="labs_tool_scan_desc">Scan document to PDF/JPG</string>
+    <string name="labs_tool_wifi_qr">Wi-Fi QR Card</string>
+    <string name="labs_tool_wifi_qr_desc">Share Wi-Fi without typing</string>
+    <string name="labs_tool_autodrop">Auto Photo Drop</string>
+    <string name="labs_tool_autodrop_desc">Batch queue without dupes</string>
+    <string name="labs_tool_speedtest">LAN Speedtest</string>
+    <string name="labs_tool_speedtest_desc">Measure speed &amp; latency</string>
+    <string name="labs_tool_drive">Mini LAN Drive</string>
+    <string name="labs_tool_drive_desc">PIN-protected web drive</string>
+    <string name="labs_tool_prep">Drop Prep</string>
+    <string name="labs_tool_prep_desc">Strip EXIF, resize &amp; ZIP</string>
+
+    <string name="labs_clip_read">Read clipboard</string>
+    <string name="labs_clip_send">Send to device</string>
+    <string name="labs_clip_empty">Clipboard is empty</string>
+    <string name="labs_clip_history">Recent clips</string>
+
+    <string name="labs_chat_no_room">Create or join a Room first in Dropr Room.</string>
+    <string name="labs_chat_input_hint">Write a message…</string>
+    <string name="labs_chat_send">Send</string>
+    <string name="labs_chat_empty">No messages in this room yet.</string>
+
+    <string name="labs_remote_trackpad">Touchpad area</string>
+    <string name="labs_remote_left">Left</string>
+    <string name="labs_remote_right">Right</string>
+    <string name="labs_remote_last_cmd">Sent: %1$s</string>
+    <string name="labs_remote_target_hint">Sends command packet via Dropr note channel</string>
+
+    <string name="labs_scan_camera">Camera</string>
+    <string name="labs_scan_gallery">Gallery</string>
+    <string name="labs_scan_bw">B&amp;W scan</string>
+    <string name="labs_scan_pdf">Save as PDF</string>
+    <string name="labs_scan_send">Send via Dropr</string>
+    <string name="labs_scan_denied">Camera permission denied</string>
+
+    <string name="labs_wifi_ssid">Network name (SSID)</string>
+    <string name="labs_wifi_password">Password</string>
+    <string name="labs_wifi_hidden">Hidden network</string>
+    <string name="labs_wifi_copy_payload">Copy QR text</string>
+
+    <string name="labs_autodrop_pick">Pick photos</string>
+    <string name="labs_autodrop_send">Send queue (%1$d)</string>
+    <string name="labs_autodrop_clear_history">Reset sent history</string>
+    <string name="labs_autodrop_skipped">Skipped %1$d duplicates</string>
+
+    <string name="labs_speed_start">Run speedtest</string>
+    <string name="labs_speed_running">Measuring…</string>
+    <string name="labs_speed_avg">Average</string>
+    <string name="labs_speed_peak">Peak</string>
+    <string name="labs_speed_latency">Latency</string>
+    <string name="labs_speed_jitter">Jitter</string>
+
+    <string name="labs_drive_pick">Select files &amp; start</string>
+    <string name="labs_drive_stop">Stop server</string>
+    <string name="labs_drive_pin">PIN</string>
+    <string name="labs_drive_downloads">Downloads: %1$d</string>
+    <string name="labs_drive_no_wifi">Connect to Wi-Fi to start Mini LAN Drive.</string>
+
+    <string name="labs_prep_pick">Pick photos or files</string>
+    <string name="labs_prep_strip_exif">Strip EXIF / GPS</string>
+    <string name="labs_prep_zip">Bundle into ZIP</string>
+    <string name="labs_prep_resize_orig">Original</string>
+    <string name="labs_prep_send">Prepare &amp; send</string>
+    <string name="labs_prep_selected">Selected: %1$d</string>
 </resources>

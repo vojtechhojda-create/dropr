@@ -1,14 +1,14 @@
 /* Design tokeny – jediné místo pro barvy, rozměry a zaoblení */
 :root {
-  --bg: #0b100d;
-  --surface: #151c18;
-  --surface-2: #1f2823;
-  --surface-3: #29342e;
-  --text: #e8f2ec;
-  --muted: #8a9a90;
-  --accent: #22e07a;
-  --on-accent: #052e16;
-  --danger: #ff6b6b;
+  --bg: #0f1519;
+  --surface: rgba(19, 25, 30, 0.78);
+  --surface-2: rgba(31, 40, 46, 0.82);
+  --surface-3: rgba(45, 57, 65, 0.85);
+  --text: #eef3f1;
+  --muted: #9aa8a4;
+  --accent: #42b883;
+  --on-accent: #062116;
+  --danger: #e06c75;
 
   --sidebar-w: 270px;     /* mění se z JS (tah za okraj, sbalení) */
   --sidebar-default: 270px;

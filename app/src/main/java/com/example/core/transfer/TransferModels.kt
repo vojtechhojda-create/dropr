@@ -23,6 +23,7 @@ data class DiscoveredDevice(
     val deviceKind: DeviceKind = DeviceKind.PHONE,
     val isPaired: Boolean = false,
     val lastSeenMs: Long = 0L,
+    val roomCode: String? = null,
 )
 
 enum class TransferRoute {

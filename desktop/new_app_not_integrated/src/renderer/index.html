@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="styles/sidebar.css">
   <link rel="stylesheet" href="styles/views.css">
   <link rel="stylesheet" href="styles/motion.css">
+  <link rel="stylesheet" href="styles/onboarding.css">
   <script src="js/store.js"></script>
   <script src="js/theme.js"></script>
 </head>
@@ -32,19 +33,34 @@
 
       <div class="sidebar-body">
         <div class="sidebar-scroll">
-          <div class="section-title">Zařízení</div>
-          <nav class="devices" id="devices" aria-label="Zařízení">
-            <button class="nav-btn" id="device-btn" type="button" data-view="device">
-              <span class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><i class="status-dot online"></i></span>
-              <span class="nav-text"><b>Pixel 8</b><small>Připojeno</small></span>
+          <nav class="devices" aria-label="Hlavní akce">
+            <button class="nav-btn active" id="home-btn" type="button" data-view="home" title="Přehled">
+              <span class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg></span>
+              <span class="nav-text"><b>Přehled</b></span>
+            </button>
+            <button class="nav-btn" id="add-btn" type="button" data-view="add" title="Přidat zařízení / odkaz">
+              <span class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
+              <span class="nav-text"><b>Přidat zařízení</b></span>
+            </button>
+            <button class="nav-btn" id="share-btn" type="button" data-view="share" title="Sdílet soubor přes QR">
+              <span class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3v2M14 19v2h2"/></svg></span>
+              <span class="nav-text"><b>Sdílet přes QR</b></span>
+            </button>
+            <button class="nav-btn" id="received-btn" type="button" data-view="received" title="Přijaté soubory">
+              <span class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+              <span class="nav-text"><b>Přijaté</b></span>
+              <span class="nav-badge hidden" id="received-badge">0</span>
             </button>
           </nav>
-          <p class="devices-empty hidden" id="devices-empty">Žádné zařízení</p>
+
+          <div class="section-title">Zařízení</div>
+          <nav class="devices" id="devices" aria-label="Spárovaná zařízení"></nav>
+          <p class="devices-empty" id="devices-empty">Žádná spárovaná zařízení</p>
 
           <div class="nearby-group">
             <div class="section-title">Poblíž</div>
             <nav class="devices" id="nearby" aria-label="Zařízení poblíž"></nav>
-            <p class="devices-empty hidden" id="nearby-empty">Nikdo poblíž</p>
+            <p class="devices-empty" id="nearby-empty">Hledám v místní síti…</p>
           </div>
         </div>
 
@@ -60,7 +76,53 @@
     <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Změnit šířku panelu" title="Táhni pro změnu šířky, dvojklik = výchozí"></div>
 
     <main class="content">
-      <!-- ZAŘÍZENÍ -->
+      <!-- PŘEHLED / DOMOV -->
+      <section class="view" id="view-home">
+        <div class="page">
+          <div class="home-hero">
+            <img class="home-logo" src="icon.svg" alt="Dropr" draggable="false">
+            <h1 id="home-pc-name">Dropr pro Windows</h1>
+            <p>Offline přenos souborů a textů po místní Wi-Fi se šifrováním mTLS 1.3. Bez účtu, cloudu a reklam.</p>
+            <div class="meta-pills">
+              <span class="meta-pill"><i class="dot" id="home-server-dot"></i><strong id="home-server-state">Spouštím…</strong></span>
+              <span class="meta-pill">ID: <strong id="home-dropr-id">–</strong></span>
+              <span class="meta-pill">IP: <strong id="home-local-ip">–</strong></span>
+              <span class="meta-pill">mTLS 1.3</span>
+            </div>
+          </div>
+
+          <div class="dropzone" id="home-dropzone">
+            <b>Přetáhni sem soubory</b>
+            <p>Můžeš je nasdílet přes jednorázový QR kód do jakéhokoli telefonu, nebo je přetáhnout přímo na spárované zařízení v levém panelu.</p>
+            <div class="dropzone-actions">
+              <button class="pill-btn primary" id="home-share-pick" type="button">Sdílet soubor přes QR</button>
+              <button class="pill-btn" id="home-add-device" type="button">Přidat zařízení</button>
+              <button class="pill-btn" id="home-rescan" type="button">Obnovit síť</button>
+              <button class="pill-btn" id="home-replay-tutorial" type="button">Úvod a tutoriál</button>
+            </div>
+          </div>
+
+          <section class="group">
+            <h2>Rychlé akce</h2>
+            <div class="quick-grid">
+              <button class="quick-card" id="quick-pair" type="button">
+                <b>Spárovat telefon</b>
+                <small>Zobrazit QR kód nebo vložit odkaz</small>
+              </button>
+              <button class="quick-card" id="quick-share" type="button">
+                <b>Poslat bez aplikace</b>
+                <small>Jednorázový HTTP odkaz v prohlížeči</small>
+              </button>
+              <button class="quick-card" id="quick-received" type="button">
+                <b>Přijaté soubory</b>
+                <small id="quick-received-sub">Otevřít historii a složku</small>
+              </button>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- SPÁROVANÉ ZAŘÍZENÍ -->
       <section class="view hidden" id="view-device">
         <div class="page device">
           <aside class="device-phone" aria-hidden="true">
@@ -68,26 +130,39 @@
               <span class="phone-cam"></span>
               <div class="phone-screen">
                 <img src="icon.svg" alt="" draggable="false">
-                <b>Dropr</b>
-                <span class="phone-chip"><i class="dot"></i>Připojeno</span>
+                <b id="device-phone-name">Zařízení</b>
+                <span class="phone-chip"><i class="dot" id="device-phone-dot"></i><span id="device-phone-chip">Offline</span></span>
               </div>
             </div>
           </aside>
 
-          <div class="device-main">
+          <div class="device-main" id="device-drop-target">
             <header class="view-head">
-              <h1><input class="title-input" id="device-title" type="text" value="Pixel 8" maxlength="30" spellcheck="false" aria-label="Název zařízení" title="Klikni a přepiš název"></h1>
-              <p id="device-status">Připojeno · Wi-Fi 5 GHz</p>
-              <p class="hint">Klikni na název pro přejmenování</p>
+              <h1><input class="title-input" id="device-title" type="text" value="Zařízení" maxlength="32" spellcheck="false" aria-label="Název zařízení" title="Klikni a přepiš název"></h1>
+              <p id="device-status">Spárované zařízení</p>
+              <p class="hint">Klikni na název pro přejmenování · soubory sem můžeš i přetáhnout</p>
+              <div class="device-actions">
+                <button class="pill-btn primary" id="device-send-files" type="button">Odeslat soubory</button>
+                <button class="pill-btn" id="device-toggle-note" type="button">Odeslat text</button>
+                <button class="pill-btn" id="device-copy-id" type="button">Kopírovat ID</button>
+              </div>
+              <div class="form-stack send-note-box hidden" id="device-note-box">
+                <textarea class="text-input" id="device-note-input" placeholder="Napiš zprávu nebo vlož odkaz…"></textarea>
+                <div class="modal-actions">
+                  <button class="pill-btn" id="device-note-cancel" type="button">Zrušit</button>
+                  <button class="pill-btn primary" id="device-note-send" type="button">Odeslat poznámku</button>
+                </div>
+              </div>
             </header>
 
             <section class="group">
               <h2>Informace</h2>
               <div class="rows">
-                <div class="row"><span class="row-text"><b>Stav</b></span><span class="value">Připojeno</span></div>
-                <div class="row"><span class="row-text"><b>Systém</b></span><span class="value">Android 15</span></div>
-                <div class="row"><span class="row-text"><b>Připojení</b></span><span class="value">Wi-Fi 5 GHz</span></div>
-                <div class="row"><span class="row-text"><b>Naposledy aktivní</b></span><span class="value">právě teď</span></div>
+                <div class="row"><span class="row-text"><b>Stav</b></span><span class="value" id="device-info-state">–</span></div>
+                <div class="row"><span class="row-text"><b>Adresa</b></span><span class="value mono" id="device-info-endpoint">–</span></div>
+                <div class="row"><span class="row-text"><b>Dropr ID</b></span><span class="value mono" id="device-info-id">–</span></div>
+                <div class="row"><span class="row-text"><b>SHA-256 otisk</b></span><span class="value mono" id="device-info-fp">–</span></div>
+                <div class="row"><span class="row-text"><b>Naposledy aktivní</b></span><span class="value" id="device-info-seen">–</span></div>
               </div>
             </section>
 
@@ -126,7 +201,7 @@
             <section class="group">
               <div class="rows">
                 <div class="row">
-                  <span class="row-text"><b>Odebrat zařízení</b><small>Vrátit ho půjde přes Obnovit výchozí nastavení</small></span>
+                  <span class="row-text"><b>Odebrat zařízení</b><small>Smaže spárování a klíčový otisk. Přijaté soubory zůstanou.</small></span>
                   <button class="pill-btn danger" id="device-remove" type="button">Odebrat</button>
                 </div>
               </div>
@@ -143,7 +218,7 @@
               <span class="phone-cam"></span>
               <div class="phone-screen">
                 <img src="icon.svg" alt="" draggable="false">
-                <b>Dropr</b>
+                <b id="nearby-phone-name">Zařízení</b>
                 <span class="phone-chip"><i class="dot nearby"></i>Poblíž</span>
               </div>
             </div>
@@ -152,22 +227,22 @@
           <div class="device-main" id="nearby-main">
             <header class="view-head">
               <h1 class="static-title" id="nearby-title">Zařízení</h1>
-              <p>Poblíž · zatím nespárováno</p>
+              <p id="nearby-subtitle">Poblíž · zatím nespárováno</p>
             </header>
 
             <section class="group">
-              <h2>Spárovat zařízení</h2>
+              <h2>Spárovat přes QR kód</h2>
               <div class="pair-card">
                 <div class="pair-qr" data-qr aria-hidden="true"></div>
-                <p class="pair-hint">Naskenuj QR kód v aplikaci Dropr na telefonu</p>
-                <div class="pair-code" data-code>482-917</div>
+                <p class="pair-hint">Naskenuj QR kód v aplikaci Dropr na telefonu, nebo zadej token ručně.</p>
+                <div class="pair-code" data-code>–</div>
                 <div class="pair-actions">
-                  <button class="pill-btn" data-copy type="button">Kopírovat kód</button>
+                  <button class="pill-btn" data-copy-uri type="button">Kopírovat odkaz</button>
                   <button class="pill-btn" data-new type="button">Nový kód</button>
                 </div>
                 <div class="pair-status">
                   <span class="pulse"></span>
-                  <span>Čekám na zařízení</span>
+                  <span>Čekám na spárování</span>
                   <span class="pair-timer" data-timer>Kód vyprší za 2:00</span>
                 </div>
                 <div class="pair-progress"><i data-progress></i></div>
@@ -175,14 +250,130 @@
             </section>
 
             <section class="group">
-              <h2>Jak na to</h2>
-              <ol class="rows steps">
-                <li class="row"><span class="row-text"><b>Otevři Dropr na telefonu</b></span></li>
-                <li class="row"><span class="row-text"><b>Vyber Párovat zařízení</b></span></li>
-                <li class="row"><span class="row-text"><b>Naskenuj QR kód nebo zadej kód</b></span></li>
-              </ol>
+              <h2>Připojit se ručně k tomuto zařízení</h2>
+              <div class="form-stack">
+                <p class="hint" id="nearby-endpoint-hint">Pokud telefon zobrazuje párovací token, vlož ho sem a potvrď 6místný kód.</p>
+                <div class="form-row">
+                  <input class="text-input mono" id="nearby-token-input" type="text" placeholder="Jednorázový token z telefonu">
+                  <button class="pill-btn primary" id="nearby-connect-btn" type="button">Spárovat</button>
+                </div>
+              </div>
             </section>
           </div>
+        </div>
+      </section>
+
+      <!-- PŘIDAT ZAŘÍZENÍ / ODKAZ -->
+      <section class="view hidden" id="view-add">
+        <div class="page">
+          <header class="view-head center">
+            <h1>Přidat zařízení</h1>
+            <p>Naskenuj QR kód v aplikaci Dropr na telefonu nebo vlož odkaz.</p>
+          </header>
+
+          <section class="group">
+            <h2>QR kód tohoto počítače</h2>
+            <div class="pair-card" id="add-pair-card">
+              <div class="pair-qr" data-qr aria-hidden="true"></div>
+              <p class="pair-hint">Otevři Dropr na Androidu → Přidat zařízení → Skenovat QR.</p>
+              <div class="pair-code" data-code>–</div>
+              <div class="pair-actions">
+                <button class="pill-btn" data-copy-uri type="button">Kopírovat odkaz</button>
+                <button class="pill-btn" data-new type="button">Nový kód</button>
+              </div>
+              <div class="pair-status">
+                <span class="pulse"></span>
+                <span>Připraveno k párování</span>
+                <span class="pair-timer" data-timer>Kód vyprší za 2:00</span>
+              </div>
+              <div class="pair-progress"><i data-progress></i></div>
+            </div>
+          </section>
+
+          <section class="group">
+            <h2>Vložit odkaz (párování, hotspot nebo Browser QR)</h2>
+            <div class="form-stack">
+              <div class="form-row">
+                <input class="text-input mono" id="add-link-input" type="text" placeholder="dropr://pair?… , dropr://hs?… nebo http://…">
+                <button class="pill-btn primary" id="add-link-submit" type="button">Pokračovat</button>
+              </div>
+              <p class="group-note" id="add-link-info">Odkaz http:// z telefonu automaticky stáhne sdílený soubor do složky přijatých souborů.</p>
+            </div>
+          </section>
+
+          <section class="group">
+            <h2>Ruční připojení podle IP adresy</h2>
+            <div class="form-stack">
+              <div class="form-grid">
+                <input class="text-input mono" id="manual-host" type="text" placeholder="IP adresa (např. 192.168.1.42)">
+                <input class="text-input mono" id="manual-port" type="number" min="1" max="65535" placeholder="Port">
+              </div>
+              <div class="form-row">
+                <input class="text-input mono" id="manual-token" type="text" placeholder="Jednorázový token">
+                <button class="pill-btn primary" id="manual-connect" type="button">Připojit</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- SDÍLET PŘES QR (BROWSER SHARE) -->
+      <section class="view hidden" id="view-share">
+        <div class="page">
+          <header class="view-head center">
+            <h1>Sdílet přes prohlížeč</h1>
+            <p>Jednorázový QR odkaz pro zařízení bez nainstalované aplikace Dropr.</p>
+          </header>
+
+          <section class="group">
+            <div class="pair-card" id="share-idle-card">
+              <p class="pair-hint">Vyber soubor a Dropr dočasně otevře jednorázový odkaz v místní Wi-Fi síti. Po stažení nebo po 10 minutách se automaticky uzavře.</p>
+              <button class="pill-btn primary" id="share-pick-file" type="button">Vybrat soubor ke sdílení</button>
+            </div>
+
+            <div class="pair-card hidden" id="share-active-card">
+              <div class="pair-qr" id="share-qr" aria-hidden="true"></div>
+              <b id="share-file-name">–</b>
+              <p class="pair-hint" id="share-status-text">Čekám na stažení… (nešifrované HTTP, používej jen na důvěryhodné Wi-Fi)</p>
+              <div class="pair-url" id="share-url">–</div>
+              <div class="pair-actions">
+                <button class="pill-btn" id="share-copy-url" type="button">Kopírovat odkaz</button>
+                <button class="pill-btn" id="share-pick-another" type="button">Jiný soubor</button>
+                <button class="pill-btn danger" id="share-stop" type="button">Ukončit</button>
+              </div>
+              <div class="pair-status">
+                <span class="pulse"></span>
+                <span id="share-progress-label">Aktivní</span>
+                <span class="pair-timer" id="share-timer">Vyprší za 10:00</span>
+              </div>
+              <div class="pair-progress"><i id="share-progress-bar"></i></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- PŘIJATÉ SOUBORY -->
+      <section class="view hidden" id="view-received">
+        <div class="page">
+          <header class="view-head center">
+            <h1>Přijaté soubory</h1>
+            <p>Soubory doručené přes mTLS nebo stažené přes Browser QR.</p>
+          </header>
+
+          <section class="group">
+            <div class="group-head">
+              <h2 id="received-count-label">Historie</h2>
+              <span class="row-actions">
+                <button class="pill-btn sm" id="received-open-folder" type="button">Otevřít složku</button>
+                <button class="pill-btn sm danger" id="received-clear" type="button">Vyčistit</button>
+              </span>
+            </div>
+            <div class="rows hidden" id="received-list"></div>
+            <div class="empty-card" id="received-empty">
+              <b>Zatím nic přijato</b>
+              <p>Jakmile ti dorazí soubor z telefonu nebo jiného počítače, objeví se zde.</p>
+            </div>
+          </section>
         </div>
       </section>
 
@@ -191,8 +382,43 @@
         <div class="page">
           <header class="view-head center">
             <h1>Nastavení</h1>
-            <p>Přizpůsob si aplikaci.</p>
+            <p>Přizpůsob si aplikaci a identitu počítače.</p>
           </header>
+
+          <section class="group">
+            <h2>Identita a síť</h2>
+            <div class="rows">
+              <div class="row">
+                <span class="row-text"><b>Název počítače</b><small>Pod tímto názvem tě uvidí ostatní zařízení v síti</small></span>
+                <input class="text-input compact" id="set-device-name" type="text" maxlength="32" spellcheck="false">
+              </div>
+              <div class="row">
+                <span class="row-text"><b>Dropr ID</b><small>Unikátní identifikátor tohoto počítače</small></span>
+                <span class="row-actions">
+                  <span class="value mono" id="set-dropr-id">–</span>
+                  <button class="pill-btn sm" id="set-copy-id" type="button">Kopírovat</button>
+                </span>
+              </div>
+              <div class="row">
+                <span class="row-text"><b>SHA-256 otisk certifikátu</b><small>Používá se pro připnutí mTLS 1.3</small></span>
+                <span class="row-actions">
+                  <span class="value mono" id="set-fp-short">–</span>
+                  <button class="pill-btn sm" id="set-copy-fp" type="button">Kopírovat</button>
+                </span>
+              </div>
+              <div class="row">
+                <span class="row-text"><b>Místní adresa</b><small>IPv4 a port mTLS serveru</small></span>
+                <span class="value mono" id="set-endpoint">–</span>
+              </div>
+              <div class="row">
+                <span class="row-text"><b>Kód místnosti (Dropr Labs)</b><small>Nepovinný 6znakový filtr pro lokální skupinu</small></span>
+                <span class="row-actions">
+                  <input class="text-input compact mono" id="set-room-code" type="text" maxlength="6" placeholder="Např. A1B2C3">
+                  <button class="pill-btn sm" id="set-room-save" type="button">Uložit</button>
+                </span>
+              </div>
+            </div>
+          </section>
 
           <section class="group">
             <h2>Vzhled</h2>
@@ -236,7 +462,6 @@
 
           <section class="group">
             <h2>Přenosy</h2>
-            <p class="group-note">Volby se uloží a použijí, až přibudou přenosy souborů.</p>
             <div class="rows">
               <div class="row">
                 <span class="row-text"><b>Složka pro přijaté soubory</b><small class="path" id="set-dir">–</small></span>
@@ -246,11 +471,11 @@
                 </span>
               </div>
               <label class="row">
-                <span class="row-text"><b>Oznámení o přijatých souborech</b><small>Upozornit, když dorazí nový soubor</small></span>
+                <span class="row-text"><b>Oznámení o přijatých souborech</b><small>Systémové upozornění, když dorazí nový soubor</small></span>
                 <input class="switch" type="checkbox" data-setting="notify">
               </label>
               <label class="row">
-                <span class="row-text"><b>Zvuk při přijetí</b><small>Přehrát krátký zvuk</small></span>
+                <span class="row-text"><b>Zvuk při přijetí</b><small>Přehrát jemný tón při dokončení příjmu</small></span>
                 <input class="switch" type="checkbox" data-setting="sound">
               </label>
               <div class="row">
@@ -272,7 +497,7 @@
                 <span class="keys"><kbd>Ctrl</kbd><kbd>,</kbd></span>
               </div>
               <div class="row">
-                <span class="row-text"><b>Zavřít nastavení</b></span>
+                <span class="row-text"><b>Zavřít aktuální obrazovku</b></span>
                 <span class="keys"><kbd>Esc</kbd></span>
               </div>
             </div>
@@ -290,6 +515,10 @@
                 <span class="value" id="about-electron">–</span>
               </div>
               <div class="row">
+                <span class="row-text"><b>Úvod a tutoriál</b><small>Spustí znovu animovaného průvodce aplikací</small></span>
+                <button class="pill-btn" id="set-replay-tutorial" type="button">Spustit</button>
+              </div>
+              <div class="row">
                 <span class="row-text"><b>Obnovit výchozí nastavení</b><small>Vrátí vzhled, panel i volby přenosů</small></span>
                 <button class="pill-btn danger" id="set-reset-all" type="button">Obnovit</button>
               </div>
@@ -297,14 +526,151 @@
           </section>
         </div>
       </section>
+
+      <!-- Plovoucí lišta aktivního přenosu -->
+      <div class="transfer-bar hidden" id="transfer-bar">
+        <div class="transfer-top">
+          <b id="transfer-title">Přenos</b>
+          <button class="pill-btn sm danger" id="transfer-cancel" type="button">Zrušit</button>
+        </div>
+        <div class="progress-track"><i id="transfer-progress"></i></div>
+        <div class="transfer-meta">
+          <span id="transfer-bytes">0 B</span>
+          <span id="transfer-speed">–</span>
+        </div>
+      </div>
     </main>
   </div>
 
+  <!-- Modální okno pro potvrzení -->
+  <div class="modal-backdrop hidden" id="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="modal-title">Potvrzení</h3>
+      <p id="modal-body"></p>
+      <div class="modal-detail hidden" id="modal-detail"></div>
+      <div class="modal-sas hidden" id="modal-sas"></div>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <!-- Animované uvítání a interaktivní tutoriál -->
+  <div class="ob-overlay hidden" id="ob-overlay" role="dialog" aria-modal="true" aria-label="Vítej v Dropr">
+    <div class="ob-card">
+      <div class="ob-top">
+        <span class="ob-brand-pill"><img src="icon.svg" alt="" draggable="false">Dropr Desktop</span>
+        <button class="ob-skip" id="ob-skip" type="button">Přeskočit</button>
+      </div>
+
+      <div class="ob-stage">
+        <section class="ob-slide active">
+          <div class="ob-hero-ring">
+            <img class="ob-hero-logo" src="icon.svg" alt="Dropr" draggable="false">
+          </div>
+          <h2>Vítej v Dropr pro PC</h2>
+          <p>Okamžitý, čistý a naprosto soukromý přenos souborů mezi počítačem a telefonem po místní Wi-Fi. Bez cloudu, bez registrace a bez reklam.</p>
+          <div class="ob-pills">
+            <span class="ob-chip">mTLS 1.3 E2E</span>
+            <span class="ob-chip green">Offline Wi-Fi</span>
+            <span class="ob-chip">Bez účtu</span>
+            <span class="ob-chip">Plná rychlost sítě</span>
+          </div>
+        </section>
+
+        <section class="ob-slide">
+          <div class="ob-link-demo" aria-hidden="true">
+            <div class="ob-device-box phone">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
+            </div>
+            <div class="ob-beam"></div>
+            <div class="ob-device-box pc">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+            </div>
+          </div>
+          <h2>Párování jedním dotykem</h2>
+          <p>Otevři Dropr na telefonu i na počítači ve stejné Wi-Fi — objeví se automaticky. Stačí naskenovat QR kód, přiložit NFC nebo potvrdit 6místný kód.</p>
+          <div class="ob-pills">
+            <span class="ob-chip green">1× spárovat = navždy</span>
+            <span class="ob-chip">NFC i QR kód</span>
+            <span class="ob-chip">Offline hotspot bez dat</span>
+          </div>
+        </section>
+
+        <section class="ob-slide">
+          <h2>Posílej cokoliv bez limitů</h2>
+          <p>Přetáhni soubory přímo na okno nebo na zařízení v levém panelu. Když druhá strana nemá Dropr, vytvoř jednorázový QR odkaz pro prohlížeč.</p>
+          <div class="ob-feature-grid">
+            <article class="ob-feat">
+              <div class="ob-feat-dot"></div>
+              <b>Drag &amp; Drop</b>
+              <small>Přetáhni fotku, video nebo složku přímo do aplikace nebo na telefon v panelu.</small>
+            </article>
+            <article class="ob-feat">
+              <div class="ob-feat-dot"></div>
+              <b>QR pro web</b>
+              <small>Jednorázový odkaz v místní Wi-Fi, který se po stažení sám uzavře.</small>
+            </article>
+            <article class="ob-feat">
+              <div class="ob-feat-dot green"></div>
+              <b>Navázání přenosu</b>
+              <small>Přerušené velké soubory se bezpečně stáhnou dál díky kontrole SHA-256.</small>
+            </article>
+          </div>
+        </section>
+
+        <section class="ob-slide">
+          <h2>Rychlý interaktivní tutoriál</h2>
+          <p>Vyzkoušej si první 4 kroky — kliknutím je rovnou splníš. <strong id="ob-tut-progress">0 / 4 splněno</strong></p>
+          <div class="ob-tutorial-list">
+            <button class="ob-tut-item" type="button" data-step="copy-id" data-num="1" data-cta="Kopírovat">
+              <span class="ob-tut-num">1</span>
+              <span class="ob-tut-text"><b>Zkopíruj své Dropr ID</b><small>Unikátní kód tohoto počítače v síti</small></span>
+              <span class="ob-tut-tag">Kopírovat</span>
+            </button>
+            <button class="ob-tut-item" type="button" data-step="open-add" data-num="2" data-cta="Otevřít">
+              <span class="ob-tut-num">2</span>
+              <span class="ob-tut-text"><b>Zobraz svůj párovací QR kód</b><small>Naskenuj ho z telefonu v sekci Přidat zařízení</small></span>
+              <span class="ob-tut-tag">Otevřít</span>
+            </button>
+            <button class="ob-tut-item" type="button" data-step="open-share" data-num="3" data-cta="Vyzkoušet">
+              <span class="ob-tut-num">3</span>
+              <span class="ob-tut-text"><b>Sdílej soubor do prohlížeče</b><small>Pošli cokoliv i lidem bez aplikace Dropr</small></span>
+              <span class="ob-tut-tag">Vyzkoušet</span>
+            </button>
+            <button class="ob-tut-item" type="button" data-step="open-settings" data-num="4" data-cta="Upravit">
+              <span class="ob-tut-num">4</span>
+              <span class="ob-tut-text"><b>Prohlédni si Nastavení</b><small>Změň barvu, název počítače i složku pro příjem</small></span>
+              <span class="ob-tut-tag">Upravit</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <div class="ob-foot">
+        <div class="ob-dots" role="tablist" aria-label="Kroky průvodce">
+          <button class="ob-dot active" type="button" aria-label="Krok 1"></button>
+          <button class="ob-dot" type="button" aria-label="Krok 2"></button>
+          <button class="ob-dot" type="button" aria-label="Krok 3"></button>
+          <button class="ob-dot" type="button" aria-label="Krok 4"></button>
+        </div>
+        <div class="ob-actions">
+          <button class="pill-btn" id="ob-prev" type="button" disabled>Zpět</button>
+          <button class="pill-btn ob-btn-grad" id="ob-next" type="button">Pokračovat</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toasty -->
+  <div class="toast-host" id="toast-host"></div>
+
   <script src="js/sidebar.js"></script>
   <script src="js/views.js"></script>
-  <script src="js/device.js"></script>
+  <script src="js/ui-helpers.js"></script>
   <script src="js/pairing.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/device.js"></script>
   <script src="js/nearby.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/onboarding.js"></script>
 </body>
 </html>

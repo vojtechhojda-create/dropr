@@ -1,12 +1,13 @@
-/* Základ je barvy panelu; hlavní pole má zaoblené levé rohy,
-   takže panel se u horního a spodního okraje plynule rozšiřuje doprava */
+/* Základ s klidnou tapetou; hlavní pole má zaoblené levé rohy */
 .app {
   --sw: min(var(--sidebar-w), 45vw);   /* panel nikdy nezabere víc než 45 % okna */
   position: relative;
   height: 100vh;
   display: grid;
   grid-template-columns: var(--sw) 1fr;
-  background: var(--surface);
+  background:
+    linear-gradient(180deg, rgba(11, 15, 19, 0.48), rgba(11, 15, 19, 0.64)),
+    url("../assets/wallpaper.jpg") center / cover no-repeat;
 }
 .app.collapsed { --sw: var(--rail-w); }
 
@@ -49,6 +50,7 @@
   min-width: 0;
   overflow: hidden;
   container-type: inline-size;   /* stránky se přizpůsobí šířce hlavního pole */
-  background: var(--bg);
+  background: rgba(11, 16, 20, 0.24);
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: var(--radius-panel) 0 0 var(--radius-panel);
 }

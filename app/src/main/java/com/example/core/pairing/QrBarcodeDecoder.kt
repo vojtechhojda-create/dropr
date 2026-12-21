@@ -7,6 +7,7 @@ import com.google.zxing.LuminanceSource
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 
 /**
@@ -60,9 +61,19 @@ class QrBarcodeDecoder {
         return decodeLuminance(source)
     }
 
-    /** Decodes any ZXing LuminanceSource for QR codes. Pure JVM helper suitable for unit testing. */
-    fun decodeLuminance(source: LuminanceSource): String? = try {
-        val bitmap = BinaryBitmap(HybridBinarizer(source))
+    /** Decodes any ZXing LuminanceSource for QR codes (supports standard, low-contrast, and inverted/dark-mode codes). */
+    fun decodeLuminance(source: LuminanceSource): String? {
+        tryDecode(BinaryBitmap(HybridBinarizer(source)))?.let { return it }
+        tryDecode(BinaryBitmap(GlobalHistogramBinarizer(source)))?.let { return it }
+        if (source.isCropSupported) {
+            runCatching { source.invert() }.getOrNull()?.let { inverted ->
+                tryDecode(BinaryBitmap(HybridBinarizer(inverted)))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun tryDecode(bitmap: BinaryBitmap): String? = try {
         reader.decodeWithState(bitmap)?.text?.takeIf { it.isNotBlank() }
     } catch (_: NotFoundException) {
         null

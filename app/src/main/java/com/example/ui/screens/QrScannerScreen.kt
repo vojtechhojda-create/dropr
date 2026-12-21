@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -22,6 +23,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,7 +73,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +105,7 @@ fun QrScannerScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val haptics = LocalHapticFeedback.current
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -110,8 +116,10 @@ fun QrScannerScreen(
     var cameraError by remember { mutableStateOf(false) }
     var invalidCodeVisible by remember { mutableStateOf(false) }
     var torchEnabled by remember { mutableStateOf(false) }
+    var zoomedIn by remember { mutableStateOf(false) }
     var hasFlash by remember { mutableStateOf(false) }
     var activeCamera by remember { mutableStateOf<Camera?>(null) }
+    var focusPoint by remember { mutableStateOf<Offset?>(null) }
     val handlingScan = remember { AtomicBoolean(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -134,6 +142,13 @@ fun QrScannerScreen(
         }
     }
 
+    LaunchedEffect(focusPoint) {
+        if (focusPoint != null) {
+            delay(750L)
+            focusPoint = null
+        }
+    }
+
     BackHandler(onBack = onClose)
 
     Box(
@@ -153,7 +168,19 @@ fun QrScannerScreen(
 
             AndroidView(
                 factory = { previewView },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(activeCamera) {
+                        detectTapGestures { offset ->
+                            focusPoint = offset
+                            val cam = activeCamera ?: return@detectTapGestures
+                            runCatching {
+                                val point = previewView.meteringPointFactory.createPoint(offset.x, offset.y)
+                                val action = FocusMeteringAction.Builder(point).build()
+                                cam.cameraControl.startFocusAndMetering(action)
+                            }
+                        }
+                    },
             )
 
             DisposableEffect(lifecycleOwner, previewView) {
@@ -189,6 +216,7 @@ fun QrScannerScreen(
                                                 val parsed = DroprTicketRouter.parse(decoded)
                                                 mainExecutor.execute {
                                                     if (parsed != null) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         onTicketScanned(decoded)
                                                     } else {
                                                         invalidCodeVisible = true
@@ -233,6 +261,17 @@ fun QrScannerScreen(
                 accentColor = MaterialTheme.colorScheme.primary,
                 errorActive = invalidCodeVisible,
             )
+
+            focusPoint?.let { point ->
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.85f),
+                        radius = 28.dp.toPx(),
+                        center = point,
+                        style = Stroke(width = 2.dp.toPx()),
+                    )
+                }
+            }
         } else {
             ScannerPermissionOrErrorState(
                 isError = cameraError,
@@ -272,32 +311,65 @@ fun QrScannerScreen(
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
             )
-            if (hasCameraPermission && !cameraError && hasFlash) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (torchEnabled) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                    } else {
-                        Color.Black.copy(alpha = 0.45f)
-                    },
-                ) {
-                    IconButton(
-                        onClick = {
-                            val next = !torchEnabled
-                            torchEnabled = next
-                            runCatching { activeCamera?.cameraControl?.enableTorch(next) }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (hasCameraPermission && !cameraError) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (zoomedIn) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                        } else {
+                            Color.Black.copy(alpha = 0.45f)
                         },
-                        modifier = Modifier.testTag("qr_scanner_torch_button"),
                     ) {
-                        Icon(
-                            imageVector = if (torchEnabled) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
-                            contentDescription = stringResource(R.string.qr_scanner_torch),
-                            tint = if (torchEnabled) MaterialTheme.colorScheme.onPrimary else Color.White,
-                        )
+                        IconButton(
+                            onClick = {
+                                val next = !zoomedIn
+                                zoomedIn = next
+                                runCatching {
+                                    activeCamera?.cameraControl?.setZoomRatio(if (next) 2.0f else 1.0f)
+                                }
+                            },
+                            modifier = Modifier.testTag("qr_scanner_zoom_button"),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (zoomedIn) R.string.qr_scanner_zoom_2x else R.string.qr_scanner_zoom_1x
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (zoomedIn) MaterialTheme.colorScheme.onPrimary else Color.White,
+                            )
+                        }
                     }
                 }
-            } else {
-                Spacer(Modifier.size(48.dp))
+                if (hasCameraPermission && !cameraError && hasFlash) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (torchEnabled) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                        } else {
+                            Color.Black.copy(alpha = 0.45f)
+                        },
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val next = !torchEnabled
+                                torchEnabled = next
+                                runCatching { activeCamera?.cameraControl?.enableTorch(next) }
+                            },
+                            modifier = Modifier.testTag("qr_scanner_torch_button"),
+                        ) {
+                            Icon(
+                                imageVector = if (torchEnabled) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
+                                contentDescription = stringResource(R.string.qr_scanner_torch),
+                                tint = if (torchEnabled) MaterialTheme.colorScheme.onPrimary else Color.White,
+                            )
+                        }
+                    }
+                }
             }
         }
 

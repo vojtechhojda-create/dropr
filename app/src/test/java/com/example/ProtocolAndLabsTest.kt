@@ -85,4 +85,32 @@ class ProtocolAndLabsTest {
         assertFalse(SignalingConfig("").isConfigured())
         assertTrue(SignalingConfig("wss://example.invalid/ws").isConfigured())
     }
+
+    @Test
+    fun wifiQrFormatter_escapesSpecialCharsAndFormats() {
+        val formatted = com.example.core.labs.WifiQrFormatter.format(
+            ssid = "Home;Net:1",
+            password = "a\\b,c\"d",
+            security = com.example.core.labs.WifiSecurityType.WPA,
+            hidden = true,
+        )
+        assertEquals("WIFI:T:WPA;S:Home\\;Net\\:1;P:a\\\\b\\,c\\\"d;H:true;;", formatted)
+
+        val open = com.example.core.labs.WifiQrFormatter.format(
+            ssid = "Guest",
+            password = "ignored",
+            security = com.example.core.labs.WifiSecurityType.OPEN,
+        )
+        assertEquals("WIFI:T:nopass;S:Guest;;", open)
+        assertEquals("", com.example.core.labs.WifiQrFormatter.format("   ", "", com.example.core.labs.WifiSecurityType.WPA))
+    }
+
+    @Test
+    fun lanSpeedTest_measuresRealLoopbackThroughput() = kotlinx.coroutines.runBlocking {
+        val result = com.example.core.labs.LanSpeedTest.runLocalLoopback()
+        assertEquals(8, result.samples.size)
+        assertTrue(result.averageMbPerSec > 0f)
+        assertTrue(result.peakMbPerSec >= result.averageMbPerSec)
+        assertTrue(result.totalBytes > 0L)
+    }
 }
