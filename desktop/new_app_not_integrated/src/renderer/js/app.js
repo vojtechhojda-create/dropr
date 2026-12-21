@@ -12,7 +12,11 @@ const DroprApp = (() => {
     discoveredIds: new Set(),
     history: [],
     browserShare: { active: false, status: 'idle' },
+    autoCopyClipboard: false,
   };
+  let activePaused = false;
+  let peersInitialized = false;
+  const knownPeerIds = new Set();
 
   const PHONE_SVG =
     '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>';
@@ -80,7 +84,10 @@ const DroprApp = (() => {
           e.stopPropagation();
           btn.classList.remove('drag-over');
           const paths = extractDroppedPaths(e);
-          if (paths.length > 0) sendFilesToPeer(p.droprId, paths);
+          if (paths.length > 0) {
+            UI.haptic('drop', btn);
+            sendFilesToPeer(p.droprId, paths);
+          }
         });
 
         return btn;
@@ -211,6 +218,7 @@ const DroprApp = (() => {
     }
     Views.show('share');
     renderBrowserShare(res);
+    UI.haptic('drop', 'share-active-card');
   }
 
   // --- Přenosy & Drag-and-Drop ---
@@ -234,17 +242,31 @@ const DroprApp = (() => {
   function showProgress(p) {
     const bar = $('transfer-bar');
     bar.classList.remove('hidden');
-    const dir = p.incoming ? 'Přijímám' : 'Odesílám';
-    $('transfer-title').textContent = `${dir}: ${p.fileName} (${p.peerName})`;
+    activePaused = Boolean(p.paused);
+    const dir = activePaused ? 'Pozastaveno' : p.incoming ? 'Přijímám' : 'Odesílám';
+    const queue = p.queueTotal > 1 ? ` · ${p.queueIndex}/${p.queueTotal}` : '';
+    $('transfer-title').textContent = `${dir}: ${p.fileName} (${p.peerName})${queue}`;
     const pct = p.totalBytes > 0 ? Math.min(100, (p.transferredBytes / p.totalBytes) * 100) : 0;
     $('transfer-progress').style.width = `${pct.toFixed(1)}%`;
     $('transfer-bytes').textContent = `${UI.formatBytes(p.transferredBytes)} / ${UI.formatBytes(p.totalBytes)}`;
-    $('transfer-speed').textContent = UI.formatSpeed(p.bytesPerSecond);
+    const pauseBtn = $('transfer-pause');
+    if (pauseBtn) pauseBtn.textContent = activePaused ? 'Pokračovat' : 'Pozastavit';
+    if (activePaused) {
+      $('transfer-speed').textContent = 'Pozastaveno';
+    } else {
+      const eta = typeof Monitor !== 'undefined' ? Monitor.formatEta(p.etaSeconds) : '';
+      $('transfer-speed').textContent = eta && eta !== '–' ? `${UI.formatSpeed(p.bytesPerSecond)} · ${eta}` : UI.formatSpeed(p.bytesPerSecond);
+      if (typeof Monitor !== 'undefined') Monitor.pushTransferSample(p.bytesPerSecond, p.incoming);
+    }
   }
 
   function hideProgress() {
+    activePaused = false;
     $('transfer-bar').classList.add('hidden');
     $('transfer-progress').style.width = '0%';
+    const pauseBtn = $('transfer-pause');
+    if (pauseBtn) pauseBtn.textContent = 'Pozastavit';
+    if (typeof Monitor !== 'undefined') Monitor.clearTransferSparkline();
   }
 
   // --- Prompts z hlavního procesu ---
@@ -258,10 +280,24 @@ const DroprApp = (() => {
         detailSub: `ID: ${prompt.peerId} · Otisk: ${UI.shortFp(prompt.fingerprintHex)}`,
         sasCode: prompt.sixDigitCode,
         actions: [
-          { label: 'Odmítnout', onClick: () => api.respondPrompt(prompt.id, false) },
-          { label: 'Spárovat', variant: 'primary', onClick: () => api.respondPrompt(prompt.id, true) },
+          {
+            label: 'Odmítnout',
+            onClick: () => {
+              UI.haptic('tap');
+              api.respondPrompt(prompt.id, false);
+            },
+          },
+          {
+            label: 'Spárovat',
+            variant: 'primary',
+            onClick: () => {
+              UI.haptic('pair');
+              api.respondPrompt(prompt.id, true);
+            },
+          },
         ],
       });
+      UI.haptic('pair', document.querySelector('#modal-backdrop .modal-card'));
     } else if (prompt.kind === 'incoming') {
       const s = getSettings();
       if (s.notify !== false && prompt.notify !== false) {
@@ -301,10 +337,18 @@ const DroprApp = (() => {
     else addPairing.stop();
   });
 
-  $('home-add-device').addEventListener('click', () => Views.show('add'));
-  $('quick-pair').addEventListener('click', () => Views.show('add'));
+  $('home-add-device').addEventListener('click', () => {
+    UI.haptic('pair', 'home-add-device');
+    Views.show('add');
+  });
+  $('quick-pair').addEventListener('click', () => {
+    UI.haptic('pair', 'quick-pair');
+    Views.show('add');
+  });
   $('quick-share').addEventListener('click', () => Views.show('share'));
   $('quick-received').addEventListener('click', () => Views.show('received'));
+  const quickMonitor = $('quick-monitor');
+  if (quickMonitor) quickMonitor.addEventListener('click', () => Views.show('monitor'));
   $('home-rescan').addEventListener('click', async () => {
     if (!api) return;
     const res = await api.rescanNetwork();
@@ -325,8 +369,52 @@ const DroprApp = (() => {
   $('share-pick-another').addEventListener('click', pickAndShare);
   $('share-stop').addEventListener('click', () => api && api.stopBrowserShare());
   $('share-copy-url').addEventListener('click', () => {
-    if (state.browserShare.url) UI.copyText(state.browserShare.url, 'Odkaz zkopírován');
+    if (state.browserShare.url) {
+      UI.copyText(state.browserShare.url, 'Odkaz zkopírován');
+      UI.tactileBump('share-copy-url', true);
+    }
   });
+
+  const homeSendAll = $('home-send-all');
+  if (homeSendAll) {
+    homeSendAll.addEventListener('click', async () => {
+      if (!api) return;
+      const files = await api.pickFiles();
+      if (!files || !files.length) return;
+      UI.tactileBump(homeSendAll);
+      const res = await api.sendToAll(files);
+      if (res && res.ok) {
+        UI.toast(`Odesláno do ${res.sentCount} zařízení`, 'ok', 2800);
+        UI.tactileBump('home-dropzone', true);
+      } else {
+        UI.toast((res && res.error) || `Odesláno ${res ? res.sentCount || 0 : 0}/${res ? res.totalCount || 0 : 0} zařízení`, 'error', 3200);
+      }
+    });
+  }
+
+  const homeSendClip = $('home-send-clipboard');
+  if (homeSendClip) {
+    homeSendClip.addEventListener('click', async () => {
+      if (!api) return;
+      UI.tactileBump(homeSendClip);
+      const res = await api.sendClipboard();
+      if (res && res.ok) {
+        UI.toast(`Schránka odeslána (${res.sentCount} zařízení)`, 'ok', 2400);
+      } else {
+        UI.toast((res && res.error) || 'Nepodařilo se odeslat schránku.', 'error', 2800);
+      }
+    });
+  }
+
+  const transferPauseBtn = $('transfer-pause');
+  if (transferPauseBtn) {
+    transferPauseBtn.addEventListener('click', async () => {
+      if (!api) return;
+      UI.tactileBump(transferPauseBtn, true);
+      if (activePaused) await api.resumeTransfer();
+      else await api.pauseTransfer();
+    });
+  }
 
   $('transfer-cancel').addEventListener('click', () => api && api.cancelTransfer());
 
@@ -341,7 +429,10 @@ const DroprApp = (() => {
     e.preventDefault();
     homeDrop.classList.remove('drag-over');
     const paths = extractDroppedPaths(e);
-    if (paths.length > 0) startShareWithFile(paths[0]);
+    if (paths.length > 0) {
+      UI.haptic('drop', homeDrop);
+      startShareWithFile(paths[0]);
+    }
   });
 
   // Add device: paste link
@@ -351,6 +442,7 @@ const DroprApp = (() => {
     if (!raw) return;
     const parsed = await api.parseLink(raw);
     if (!parsed) {
+      UI.haptic('error', 'add-link-input');
       UI.toast('Neplatný Dropr odkaz.', 'error');
       return;
     }
@@ -360,11 +452,18 @@ const DroprApp = (() => {
         UI.toast('Odkaz neobsahuje IP adresu a port – doplň je níže.', 'info');
         return;
       }
+      UI.haptic('pair', 'add-link-submit');
       UI.toast(`Připojuji se k ${parsed.name}…`, 'info', 2000);
       const res = await api.initiatePairing(parsed.host, parsed.port, parsed.token);
-      if (!res.ok) UI.toast(res.error || 'Párování se nezdařilo.', 'error');
-      else $('add-link-input').value = '';
+      if (!res.ok) {
+        UI.haptic('error', 'add-link-submit');
+        UI.toast(res.error || 'Párování se nezdařilo.', 'error');
+      } else {
+        UI.haptic('success', 'add-pair-card');
+        $('add-link-input').value = '';
+      }
     } else if (parsed.type === 'hotspot') {
+      UI.haptic('pair');
       UI.showModal({
         title: 'Offline hotspot',
         body: 'Připoj tento počítač k Wi-Fi síti telefonu a poté spusť párování:',
@@ -375,15 +474,24 @@ const DroprApp = (() => {
           {
             label: 'Připojit (192.168.49.1)',
             variant: 'primary',
-            onClick: () => api.initiatePairing('192.168.49.1', parsed.port, parsed.token),
+            onClick: () => {
+              UI.haptic('pair');
+              api.initiatePairing('192.168.49.1', parsed.port, parsed.token);
+            },
           },
         ],
       });
     } else if (parsed.type === 'http') {
+      UI.haptic('drop', 'add-link-submit');
       UI.toast('Stahuji soubor z Browser QR odkazu…', 'info', 2000);
       const res = await api.downloadBrowserLink(parsed.url);
-      if (!res.ok) UI.toast(res.message || res.error || 'Stahování selhalo.', 'error');
-      else $('add-link-input').value = '';
+      if (!res.ok) {
+        UI.haptic('error', 'add-link-submit');
+        UI.toast(res.message || res.error || 'Stahování selhalo.', 'error');
+      } else {
+        UI.haptic('success', 'add-link-submit');
+        $('add-link-input').value = '';
+      }
     }
   });
 
@@ -394,13 +502,18 @@ const DroprApp = (() => {
     const port = Number($('manual-port').value);
     const token = $('manual-token').value.trim();
     if (!host || !port || !token) {
+      UI.haptic('error', 'manual-connect');
       UI.toast('Vyplň IP adresu, port i token.', 'error');
       return;
     }
+    UI.haptic('pair', 'manual-connect');
     UI.toast('Připojuji se…', 'info', 1800);
     const res = await api.initiatePairing(host, port, token);
-    if (!res.ok) UI.toast(res.error || 'Párování se nezdařilo.', 'error');
-    else {
+    if (!res.ok) {
+      UI.haptic('error', 'manual-connect');
+      UI.toast(res.error || 'Párování se nezdařilo.', 'error');
+    } else {
+      UI.haptic('success', 'add-pair-card');
       $('manual-token').value = '';
     }
   });
@@ -441,8 +554,19 @@ const DroprApp = (() => {
       emitStateUpdate();
     });
     api.onPeers((peers) => {
-      state.peers = Array.isArray(peers) ? peers : [];
+      const next = Array.isArray(peers) ? peers : [];
+      const newIds = peersInitialized
+        ? next.filter((p) => !knownPeerIds.has(p.droprId)).map((p) => p.droprId)
+        : [];
+      state.peers = next;
+      knownPeerIds.clear();
+      next.forEach((p) => knownPeerIds.add(p.droprId));
+      peersInitialized = true;
       emitStateUpdate();
+      if (newIds.length > 0) {
+        const el = document.querySelector(`#devices .nav-btn[data-key="${CSS.escape(newIds[0])}"]`);
+        UI.haptic('success', el || 'devices');
+      }
     });
     api.onNearby(({ nearby, discoveredIds }) => {
       state.nearby = Array.isArray(nearby) ? nearby : [];
@@ -457,6 +581,12 @@ const DroprApp = (() => {
     api.onTransferFinished((info) => {
       hideProgress();
       UI.toast(info.message || (info.ok ? 'Dokončeno' : 'Chyba přenosu'), info.ok ? 'ok' : 'error', 3600);
+      if (info.ok) {
+        const activeTarget = Views.current() === 'device' ? 'device-drop-target' : Views.current() === 'received' ? 'received-list' : 'home-dropzone';
+        UI.haptic('success', activeTarget);
+      } else if (!info.cancelled) {
+        UI.haptic('error', 'toast-host');
+      }
       if (info.ok && info.incoming) {
         const s = getSettings();
         if (s.sound) UI.playChime();
@@ -471,14 +601,37 @@ const DroprApp = (() => {
     api.onPrompt(handlePrompt);
     api.onStatus(({ message, error }) => UI.toast(message, error ? 'error' : 'info', 3000));
     api.onBrowserShare((bs) => renderBrowserShare(bs));
+    if (api.onClipboardReceived) {
+      api.onClipboardReceived((data) => {
+        if (!data || !data.text) return;
+        const preview = data.text.length > 56 ? `${data.text.slice(0, 56)}…` : data.text;
+        UI.haptic('success', 'home-dropzone');
+        if (data.autoCopied) {
+          UI.toast(`Schránka od ${data.peerName} zkopírována: „${preview}“`, 'ok', 4200);
+        } else {
+          UI.toast(`Text od ${data.peerName}: „${preview}“`, 'info', 6500, {
+            label: 'Zkopírovat',
+            onClick: () => {
+              UI.haptic('tap');
+              api.writeClipboard(data.text);
+              UI.toast('Text zkopírován do schránky', 'ok', 1800);
+            },
+          });
+        }
+      });
+    }
 
     api.getState().then((initial) => {
       if (!initial) return;
       state.info = { ...state.info, ...initial.info };
       state.peers = initial.peers || [];
+      knownPeerIds.clear();
+      state.peers.forEach((p) => knownPeerIds.add(p.droprId));
+      peersInitialized = true;
       state.nearby = initial.nearby || [];
       state.discoveredIds = new Set(initial.discoveredIds || []);
       state.history = initial.history || [];
+      state.autoCopyClipboard = Boolean(initial.autoCopyClipboard);
       renderBrowserShare(initial.browserShare);
       emitStateUpdate();
     }).catch(() => {});

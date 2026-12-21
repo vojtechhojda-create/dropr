@@ -75,6 +75,7 @@ class ShareReceiverActivity : FragmentActivity() {
                     onOpenBrowserQrShare = { viewModel.startBrowserQrFromPendingItems(this) },
                     onBackFromQrToDevices = viewModel::backFromBrowserQrToDevices,
                     onSelectDevice = viewModel::startSendingToDevice,
+                    onSendToAll = viewModel::sendItemsToAll,
                     onAcceptIncoming = { viewModel.acceptIncomingOffer() },
                     onDeclineIncoming = {
                         viewModel.declineIncomingOffer()

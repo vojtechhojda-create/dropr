@@ -48,13 +48,74 @@ const UI = (() => {
     return `${upper.slice(0, 8)}…${upper.slice(-8)}`;
   }
 
-  function toast(message, kind = 'info', durationMs = 3000) {
+  const HAPTIC_PATTERNS = {
+    tap:     { cls: 'bump-soft',    vibe: 12,               ms: 280 },
+    drop:    { cls: 'bump-drop',    vibe: [18, 36, 22],     ms: 360 },
+    pair:    { cls: 'bump-pair',    vibe: [24, 52, 32],     ms: 380 },
+    success: { cls: 'bump-success', vibe: [16, 42, 24],     ms: 420 },
+    error:   { cls: 'bump-error',   vibe: [30, 44, 30],     ms: 360 },
+  };
+  const ALL_BUMP_CLASSES = ['bump', 'bump-soft', 'bump-drop', 'bump-pair', 'bump-success', 'bump-error'];
+
+  function isHapticsEnabled() {
+    try {
+      const s = typeof Store !== 'undefined' ? Store.getObject('dropr.settings') : {};
+      if (s && s.haptics === false) return false;
+      if (s && s.motion === false) return false;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+      return true;
+    } catch {
+      return true;
+    }
+  }
+
+  function haptic(kind = 'tap', target = null) {
+    if (!isHapticsEnabled()) return;
+    const spec = HAPTIC_PATTERNS[kind] || HAPTIC_PATTERNS.tap;
+
+    try {
+      if (navigator && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(spec.vibe);
+      }
+    } catch {}
+
+    if (!target) return;
+    const el = typeof target === 'string' ? document.getElementById(target) : target;
+    if (!el || !el.classList) return;
+    el.classList.remove(...ALL_BUMP_CLASSES);
+    void el.offsetWidth;
+    el.classList.add(spec.cls);
+    const cleanup = () => el.classList.remove(spec.cls);
+    el.addEventListener('animationend', cleanup, { once: true });
+    setTimeout(cleanup, spec.ms + 60);
+  }
+
+  function tactileBump(target, soft = false) {
+    haptic(soft ? 'tap' : 'drop', target);
+  }
+
+  function toast(message, kind = 'info', durationMs = 3000, action = null) {
     if (!message || !toastHost) return;
     const el = document.createElement('div');
-    el.className = `toast ${kind}`;
-    el.textContent = message;
+    el.className = `toast ${kind}${action && action.label ? ' toast-with-action' : ''}`;
+    const span = document.createElement('span');
+    span.textContent = message;
+    el.appendChild(span);
+    if (action && action.label && typeof action.onClick === 'function') {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toast-action';
+      btn.textContent = action.label;
+      btn.addEventListener('click', () => {
+        action.onClick();
+        el.classList.add('toast-out');
+        setTimeout(() => el.remove(), 220);
+      });
+      el.appendChild(btn);
+    }
     toastHost.appendChild(el);
     setTimeout(() => {
+      if (!el.isConnected) return;
       el.classList.add('toast-out');
       setTimeout(() => el.remove(), 220);
     }, Math.max(300, durationMs));
@@ -155,6 +216,8 @@ const UI = (() => {
     formatTimeAgo,
     formatCountdown,
     shortFp,
+    haptic,
+    tactileBump,
     toast,
     copyText,
     playChime,

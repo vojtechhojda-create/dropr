@@ -63,6 +63,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -152,6 +153,7 @@ fun DroprBottomSheet(
     onStartHotspot: () -> Unit = {},
     onStopHotspot: () -> Unit = {},
     onSelectDevice: (DiscoveredDevice) -> Unit,
+    onSendToAll: (List<DiscoveredDevice>) -> Unit = {},
     onAcceptIncoming: (isKnownSender: Boolean) -> Unit,
     onDeclineIncoming: () -> Unit,
     onCancelTransfer: () -> Unit,
@@ -510,6 +512,24 @@ fun DroprBottomSheet(
                                     }
                                 } else {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (pairedDiscovered.size >= 2) {
+                                            FilledTonalButton(
+                                                onClick = { onSendToAll(pairedDiscovered) },
+                                                shape = CircleShape,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(48.dp)
+                                                    .testTag("sheet_send_all_button"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Wifi,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(stringResource(R.string.sheet_send_to_all, pairedDiscovered.size))
+                                            }
+                                        }
                                         items.forEach { dev ->
                                             DevicePickerRow(
                                                 device = dev,

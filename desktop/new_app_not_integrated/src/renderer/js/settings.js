@@ -14,6 +14,7 @@
     alwaysOnTop: false,
     notify: true,
     sound: false,
+    haptics: true,
     onExists: 'ask',
     downloadDir: null,
   };
@@ -130,6 +131,16 @@
   document.addEventListener('sidebar:change', (e) => { swCollapsed.checked = e.detail.collapsed; });
   $('set-reset-width').addEventListener('click', Sidebar.resetWidth);
 
+  const swAutoClip = $('set-auto-copy-clipboard');
+  if (swAutoClip) {
+    swAutoClip.addEventListener('change', async () => {
+      if (!api || !api.setAutoCopyClipboard) return;
+      const saved = await api.setAutoCopyClipboard(swAutoClip.checked);
+      swAutoClip.checked = Boolean(saved);
+      UI.toast(saved ? 'Automatické kopírování schránky zapnuto' : 'Automatické kopírování vypnuto', 'info', 1800);
+    });
+  }
+
   // --- Složka pro přijaté soubory ---
   const dirEl = $('set-dir');
   let defaultDir = '';
@@ -186,7 +197,14 @@
     }).catch(() => {});
   }
 
-  document.addEventListener('dropr:state', (e) => renderIdentity(e.detail.info));
+  let autoCopySynced = false;
+  document.addEventListener('dropr:state', (e) => {
+    renderIdentity(e.detail.info);
+    if (swAutoClip && !autoCopySynced && typeof e.detail.autoCopyClipboard === 'boolean') {
+      swAutoClip.checked = e.detail.autoCopyClipboard;
+      autoCopySynced = true;
+    }
+  });
 
   // --- Start ---
   Object.keys(effects).forEach((key) => {

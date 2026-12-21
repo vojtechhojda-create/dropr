@@ -82,7 +82,10 @@
     const peer = getActivePeer();
     if (!peer || !api) return;
     const files = await api.pickFiles();
-    if (files && files.length > 0) DroprApp.sendFilesToPeer(peer.droprId, files);
+    if (files && files.length > 0) {
+      UI.haptic('drop', sendBtn);
+      DroprApp.sendFilesToPeer(peer.droprId, files);
+    }
   });
 
   toggleNoteBtn.addEventListener('click', () => {
@@ -99,16 +102,21 @@
     if (!peer || !text || !api) return;
     const res = await api.sendText(peer.droprId, text);
     if (res.ok) {
+      UI.haptic('success', dropTarget);
       noteBox.classList.add('hidden');
       noteInput.value = '';
     } else if (res.error) {
+      UI.haptic('error', noteBox);
       UI.toast(res.error, 'error');
     }
   });
 
   $('device-copy-id').addEventListener('click', () => {
     const peer = getActivePeer();
-    if (peer) UI.copyText(peer.droprId, 'Dropr ID zkopírováno');
+    if (peer) {
+      UI.haptic('tap', 'device-copy-id');
+      UI.copyText(peer.droprId, 'Dropr ID zkopírováno');
+    }
   });
 
   // Drag & drop souborů na detail zařízení
@@ -120,7 +128,10 @@
     const peer = getActivePeer();
     if (!peer) return;
     const paths = DroprApp.extractDroppedPaths(e);
-    if (paths.length > 0) DroprApp.sendFilesToPeer(peer.droprId, paths);
+    if (paths.length > 0) {
+      UI.haptic('drop', dropTarget);
+      DroprApp.sendFilesToPeer(peer.droprId, paths);
+    }
   });
 
   // ---------- Volby důvěry a nastavení zařízení ----------

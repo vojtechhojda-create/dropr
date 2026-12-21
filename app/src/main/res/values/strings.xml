@@ -478,4 +478,6 @@
     <string name="labs_prep_resize_orig">Original</string>
     <string name="labs_prep_send">Prepare &amp; send</string>
     <string name="labs_prep_selected">Selected: %1$d</string>
+
+    <string name="sheet_send_to_all">Send to all (%1$d)</string>
 </resources>

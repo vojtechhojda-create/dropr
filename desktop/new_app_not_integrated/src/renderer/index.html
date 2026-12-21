@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/sidebar.css">
   <link rel="stylesheet" href="styles/views.css">
+  <link rel="stylesheet" href="styles/monitor.css">
   <link rel="stylesheet" href="styles/motion.css">
   <link rel="stylesheet" href="styles/onboarding.css">
   <script src="js/store.js"></script>
@@ -51,6 +52,10 @@
               <span class="nav-text"><b>Přijaté</b></span>
               <span class="nav-badge hidden" id="received-badge">0</span>
             </button>
+            <button class="nav-btn" id="monitor-btn" type="button" data-view="monitor" title="Síť a výkon">
+              <span class="icon-wrap"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+              <span class="nav-text"><b>Síť a výkon</b></span>
+            </button>
           </nav>
 
           <div class="section-title">Zařízení</div>
@@ -60,7 +65,9 @@
           <div class="nearby-group">
             <div class="section-title">Poblíž</div>
             <nav class="devices" id="nearby" aria-label="Zařízení poblíž"></nav>
-            <p class="devices-empty" id="nearby-empty">Hledám v místní síti…</p>
+            <div class="nearby-scan-wrap" id="nearby-empty" aria-label="Hledám zařízení v místní síti" title="Hledám zařízení v místní síti">
+              <img class="nearby-scan-icon" src="icon.svg" alt="Hledám zařízení" draggable="false">
+            </div>
           </div>
         </div>
 
@@ -96,6 +103,8 @@
             <p>Můžeš je nasdílet přes jednorázový QR kód do jakéhokoli telefonu, nebo je přetáhnout přímo na spárované zařízení v levém panelu.</p>
             <div class="dropzone-actions">
               <button class="pill-btn primary" id="home-share-pick" type="button">Sdílet soubor přes QR</button>
+              <button class="pill-btn" id="home-send-all" type="button" title="Pošle vybrané soubory všem dostupným spárovaným zařízením najednou">Poslat všem</button>
+              <button class="pill-btn" id="home-send-clipboard" type="button" title="Odešle aktuální text ze schránky do spárovaných zařízení">Poslat schránku</button>
               <button class="pill-btn" id="home-add-device" type="button">Přidat zařízení</button>
               <button class="pill-btn" id="home-rescan" type="button">Obnovit síť</button>
               <button class="pill-btn" id="home-replay-tutorial" type="button">Úvod a tutoriál</button>
@@ -116,6 +125,10 @@
               <button class="quick-card" id="quick-received" type="button">
                 <b>Přijaté soubory</b>
                 <small id="quick-received-sub">Otevřít historii a složku</small>
+              </button>
+              <button class="quick-card" id="quick-monitor" type="button">
+                <b>Síť a výkon</b>
+                <small>Graf rychlosti, limit a diagnostika</small>
               </button>
             </div>
           </section>
@@ -377,6 +390,176 @@
         </div>
       </section>
 
+      <!-- SÍŤ A VÝKON (REAL-TIME GRAF & POKROČILÉ SYSTÉMY) -->
+      <section class="view hidden" id="view-monitor">
+        <div class="page monitor">
+          <header class="view-head center">
+            <h1>Síť a výkon</h1>
+            <p>Živý graf rychlosti přenosu, diagnostika LAN a řízení šířky pásma.</p>
+          </header>
+
+          <section class="group">
+            <div class="mon-hero-card">
+              <div class="mon-chart-head">
+                <div class="mon-chart-title">
+                  <b>Propustnost v reálném čase</b>
+                  <small>Vzorkování 1× za sekundu · skutečně přenesené bajty</small>
+                </div>
+                <div class="mon-chart-controls">
+                  <button class="mon-legend-toggle active" id="mon-toggle-rx" type="button"><span class="mon-swatch rx"></span>Příjem</button>
+                  <button class="mon-legend-toggle active" id="mon-toggle-tx" type="button"><span class="mon-swatch tx"></span>Odesílání</button>
+                  <button class="mon-legend-toggle active hidden" id="mon-toggle-sys" type="button"><span class="mon-swatch sys"></span>OS síť</button>
+                  <div class="segmented" role="radiogroup" aria-label="Časové okno" id="mon-window">
+                    <button type="button" role="radio" data-sec="30" aria-checked="false">30 s</button>
+                    <button type="button" role="radio" data-sec="60" aria-checked="true">60 s</button>
+                  </div>
+                  <button class="pill-btn sm" id="mon-clear-stats" type="button">Vynulovat</button>
+                </div>
+              </div>
+              <div class="mon-canvas-wrap">
+                <canvas id="monitor-chart"></canvas>
+                <div class="mon-tooltip hidden" id="monitor-tooltip"></div>
+              </div>
+            </div>
+
+            <div class="mon-kpi-grid">
+              <div class="mon-kpi">
+                <small>Aktuální příjem</small>
+                <b class="rx" id="mon-kpi-rx">0 B/s</b>
+                <span>Dropr RX</span>
+              </div>
+              <div class="mon-kpi">
+                <small>Aktuální odesílání</small>
+                <b class="tx" id="mon-kpi-tx">0 B/s</b>
+                <span>Dropr TX</span>
+              </div>
+              <div class="mon-kpi">
+                <small>Špičková rychlost</small>
+                <b id="mon-kpi-peak">0 B/s</b>
+                <span id="mon-kpi-peak-sub">↓ 0 B/s · ↑ 0 B/s</span>
+              </div>
+              <div class="mon-kpi">
+                <small>Přeneseno v relaci</small>
+                <b id="mon-kpi-total">0 B</b>
+                <span id="mon-kpi-total-sub">↓ 0 B · ↑ 0 B</span>
+              </div>
+              <div class="mon-kpi">
+                <small>Ověřeno SHA-256</small>
+                <b id="mon-kpi-sha">0 / 0</b>
+                <span id="mon-kpi-sha-sub">Bez chyb integrity</span>
+              </div>
+              <div class="mon-kpi">
+                <small>Běh relace</small>
+                <b id="mon-kpi-uptime">0s</b>
+                <span id="mon-kpi-uptime-sub">Paměť – MB</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="group hidden" id="mon-active-card">
+            <h2>Aktivní přenos</h2>
+            <div class="mon-active-card">
+              <div class="mon-active-top">
+                <b id="mon-active-title">–</b>
+                <span class="row-actions">
+                  <span class="mon-badge ok" id="mon-active-badge">–</span>
+                  <button class="pill-btn sm" id="mon-active-pause" type="button">Pozastavit</button>
+                </span>
+              </div>
+              <div class="progress-track"><i id="mon-active-bar"></i></div>
+              <div class="transfer-meta">
+                <span id="mon-active-meta-left">–</span>
+                <span id="mon-active-meta-right">–</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="group">
+            <h2>Řízení přenosu a rychlostní test</h2>
+            <div class="rows">
+              <div class="row">
+                <span class="row-text"><b>Limit přenosové rychlosti</b><small>Token-bucket omezení pro odesílání i příjem po síti</small></span>
+                <div class="segmented" role="radiogroup" aria-label="Limit rychlosti" id="mon-throttle">
+                  <button type="button" role="radio" data-bps="0" aria-checked="true">Bez limitu</button>
+                  <button type="button" role="radio" data-bps="10485760" aria-checked="false">10 MB/s</button>
+                  <button type="button" role="radio" data-bps="26214400" aria-checked="false">25 MB/s</button>
+                  <button type="button" role="radio" data-bps="52428800" aria-checked="false">50 MB/s</button>
+                </div>
+              </div>
+              <div class="row">
+                <span class="row-text"><b>Test TCP propustnosti a odezvy</b><small>Změří reálnou lokální propustnost, RTT a jitter (16 MB)</small></span>
+                <button class="pill-btn primary sm" id="mon-run-bench" type="button">Spustit test</button>
+              </div>
+              <div class="hidden" id="mon-bench-results">
+                <div class="mon-bench-grid">
+                  <div class="mon-bench-stat"><small>Propustnost</small><b id="mon-bench-speed">–</b></div>
+                  <div class="mon-bench-stat"><small>Datový tok</small><b id="mon-bench-mbps">–</b></div>
+                  <div class="mon-bench-stat"><small>Průměrný RTT</small><b id="mon-bench-rtt">–</b></div>
+                  <div class="mon-bench-stat"><small>Jitter</small><b id="mon-bench-jitter">–</b></div>
+                </div>
+                <div class="mon-bench-bars">
+                  <div class="mon-bar-row">
+                    <span>TCP loopback</span>
+                    <div class="mon-bar-track"><div class="mon-bar-fill" id="mon-bench-bar-local"></div></div>
+                    <span class="value" id="mon-bench-val-local">–</span>
+                  </div>
+                  <div class="mon-bar-row">
+                    <span>Wi-Fi 6 typicky</span>
+                    <div class="mon-bar-track"><div class="mon-bar-fill alt" id="mon-bench-bar-wifi"></div></div>
+                    <span class="value" id="mon-bench-val-wifi">~85 MB/s</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="mon-two-col">
+            <section class="group">
+              <h2>Síťová rozhraní</h2>
+              <div class="rows" id="mon-interfaces"></div>
+            </section>
+            <section class="group">
+              <h2>Odezva spárovaných zařízení</h2>
+              <div class="rows" id="mon-peers-probe"></div>
+            </section>
+          </div>
+
+          <div class="mon-two-col">
+            <section class="group">
+              <h2>Poslední přenosy</h2>
+              <div class="rows" id="mon-recent"></div>
+            </section>
+            <section class="group">
+              <h2>Protokol a diagnostika</h2>
+              <div class="rows">
+                <div class="row"><span class="row-text"><b>Transport</b></span><span class="value mono">mTLS 1.3 · P-256</span></div>
+                <div class="row"><span class="row-text"><b>Server</b></span><span class="value mono" id="mon-diag-port">–</span></div>
+                <div class="row"><span class="row-text"><b>Otisk certifikátu</b></span><span class="value mono" id="mon-diag-fp">–</span></div>
+                <div class="row"><span class="row-text"><b>Blok / navazování</b></span><span class="value mono">256 KB · SHA-256</span></div>
+                <div class="row"><span class="row-text"><b>Paměť aplikace / OS</b></span><span class="value mono" id="mon-diag-mem">–</span></div>
+              </div>
+            </section>
+          </div>
+
+          <section class="group">
+            <div class="group-head">
+              <h2>Živý systémový protokol</h2>
+              <span class="row-actions">
+                <div class="segmented" role="radiogroup" aria-label="Filtr protokolu" id="mon-log-filter">
+                  <button type="button" role="radio" data-cat="all" aria-checked="true">Vše</button>
+                  <button type="button" role="radio" data-cat="transfer" aria-checked="false">Přenosy</button>
+                  <button type="button" role="radio" data-cat="network" aria-checked="false">Síť</button>
+                  <button type="button" role="radio" data-cat="error" aria-checked="false">Chyby</button>
+                </div>
+                <button class="pill-btn sm" id="mon-export-csv" type="button">CSV</button>
+                <button class="pill-btn sm" id="mon-export-json" type="button">JSON</button>
+              </span>
+            </div>
+            <div class="rows mon-log-list" id="mon-logs"></div>
+          </section>
+        </div>
+      </section>
+
       <!-- NASTAVENÍ -->
       <section class="view hidden" id="view-settings">
         <div class="page">
@@ -478,6 +661,14 @@
                 <span class="row-text"><b>Zvuk při přijetí</b><small>Přehrát jemný tón při dokončení příjmu</small></span>
                 <input class="switch" type="checkbox" data-setting="sound">
               </label>
+              <label class="row">
+                <span class="row-text"><b>Haptika a vibrační efekty</b><small>Jemný dotekový pulz při puštění souboru a párování</small></span>
+                <input class="switch" type="checkbox" data-setting="haptics">
+              </label>
+              <label class="row">
+                <span class="row-text"><b>Automaticky zkopírovat příchozí text</b><small>Sdílený text ze schránky z telefonu se rovnou vloží do schránky Windows</small></span>
+                <input class="switch" id="set-auto-copy-clipboard" type="checkbox">
+              </label>
               <div class="row">
                 <span class="row-text"><b>Když soubor už existuje</b><small>Co udělat při stejném názvu</small></span>
                 <div class="segmented" role="radiogroup" aria-label="Když soubor už existuje" data-setting="onExists"><button type="button" role="radio" data-value="ask">Zeptat se</button><button type="button" role="radio" data-value="rename">Přejmenovat</button><button type="button" role="radio" data-value="overwrite">Přepsat</button></div>
@@ -531,8 +722,12 @@
       <div class="transfer-bar hidden" id="transfer-bar">
         <div class="transfer-top">
           <b id="transfer-title">Přenos</b>
-          <button class="pill-btn sm danger" id="transfer-cancel" type="button">Zrušit</button>
+          <span class="row-actions">
+            <button class="pill-btn sm" id="transfer-pause" type="button">Pozastavit</button>
+            <button class="pill-btn sm danger" id="transfer-cancel" type="button">Zrušit</button>
+          </span>
         </div>
+        <canvas class="transfer-sparkline" id="transfer-sparkline"></canvas>
         <div class="progress-track"><i id="transfer-progress"></i></div>
         <div class="transfer-meta">
           <span id="transfer-bytes">0 B</span>
@@ -668,6 +863,7 @@
   <script src="js/ui-helpers.js"></script>
   <script src="js/pairing.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/monitor.js"></script>
   <script src="js/device.js"></script>
   <script src="js/nearby.js"></script>
   <script src="js/settings.js"></script>

@@ -478,4 +478,6 @@
     <string name="labs_prep_resize_orig">Originál</string>
     <string name="labs_prep_send">Připravit a odeslat</string>
     <string name="labs_prep_selected">Vybráno: %1$d</string>
+
+    <string name="sheet_send_to_all">Poslat všem (%1$d)</string>
 </resources>

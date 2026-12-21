@@ -44,8 +44,14 @@ contextBridge.exposeInMainWorld('dropr', {
 
   // Přenosy
   sendFiles: (peerId, filePaths) => ipcRenderer.invoke('dropr:send-files', { peerId, filePaths }),
+  sendToAll: (filePaths) => ipcRenderer.invoke('dropr:send-to-all', { filePaths }),
   sendText: (peerId, text) => ipcRenderer.invoke('dropr:send-text', { peerId, text }),
+  sendClipboard: (peerId) => ipcRenderer.invoke('dropr:send-clipboard', { peerId }),
+  writeClipboard: (text) => ipcRenderer.invoke('dropr:write-clipboard', text),
+  setAutoCopyClipboard: (enabled) => ipcRenderer.invoke('dropr:set-auto-copy-clipboard', enabled),
   downloadBrowserLink: (url) => ipcRenderer.invoke('dropr:download-link', url),
+  pauseTransfer: () => ipcRenderer.invoke('dropr:pause-transfer'),
+  resumeTransfer: () => ipcRenderer.invoke('dropr:resume-transfer'),
   cancelTransfer: () => ipcRenderer.invoke('dropr:cancel-transfer'),
 
   // Historie přijatých souborů
@@ -55,6 +61,14 @@ contextBridge.exposeInMainWorld('dropr', {
   // Browser QR Share server (PC -> telefon bez aplikace)
   startBrowserShare: (filePath) => ipcRenderer.invoke('dropr:browser-share-start', filePath),
   stopBrowserShare: () => ipcRenderer.invoke('dropr:browser-share-stop'),
+
+  // Monitor sítě, propustnosti a pokročilá diagnostika
+  getMonitorSnapshot: () => ipcRenderer.invoke('monitor:get-snapshot'),
+  setThrottleLimit: (bps) => ipcRenderer.invoke('monitor:set-throttle', bps),
+  runBenchmark: (opts) => ipcRenderer.invoke('monitor:run-benchmark', opts),
+  probePeer: (host, port) => ipcRenderer.invoke('monitor:probe-peer', { host, port }),
+  clearMonitorStats: () => ipcRenderer.invoke('monitor:clear-stats'),
+  exportMonitorLog: (format) => ipcRenderer.invoke('monitor:export-log', format),
 
   // Události z hlavního procesu
   onPeers: (cb) => subscribe('dropr:peers', cb),
@@ -66,4 +80,6 @@ contextBridge.exposeInMainWorld('dropr', {
   onStatus: (cb) => subscribe('dropr:status', cb),
   onBrowserShare: (cb) => subscribe('dropr:browser-share', cb),
   onInfo: (cb) => subscribe('dropr:info', cb),
+  onTelemetry: (cb) => subscribe('dropr:telemetry', cb),
+  onClipboardReceived: (cb) => subscribe('dropr:clipboard-received', cb),
 });

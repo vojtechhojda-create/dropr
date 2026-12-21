@@ -76,6 +76,11 @@ function computeSpeed(bytes, startMs) {
   return Math.round((bytes * 1000) / elapsedMs);
 }
 
+function computeEtaSeconds(remainingBytes, bytesPerSecond) {
+  if (!remainingBytes || remainingBytes <= 0 || !bytesPerSecond || bytesPerSecond <= 0) return null;
+  return Math.max(0, Math.round(remainingBytes / bytesPerSecond));
+}
+
 function guessMimeType(filePath) {
   const ext = path.extname(filePath).toLowerCase();
   const map = {
@@ -194,8 +199,12 @@ class DroprProtocol {
     this.activePairingExpiresAt = 0;
 
     this.cancelRequested = false;
+    this.paused = false;
+    this._pauseResolvers = [];
+    this.lastProgress = null;
     this.activeSocket = null;
     this.activeRequest = null;
+    this.activeResponse = null;
 
     this.loadPeers();
     this.loadHistory();
@@ -456,8 +465,46 @@ class DroprProtocol {
     });
   }
 
+  isPaused() {
+    return this.paused;
+  }
+
+  pauseTransfer() {
+    if (this.paused) return true;
+    this.paused = true;
+    if (this.activeResponse && typeof this.activeResponse.pause === 'function') {
+      try { this.activeResponse.pause(); } catch {}
+    }
+    if (this.lastProgress) {
+      this._emitProgress({ ...this.lastProgress, paused: true, bytesPerSecond: 0 });
+    }
+    return true;
+  }
+
+  resumeTransfer() {
+    if (!this.paused) return false;
+    this.paused = false;
+    if (this.activeResponse && typeof this.activeResponse.resume === 'function') {
+      try { this.activeResponse.resume(); } catch {}
+    }
+    const resolvers = this._pauseResolvers.splice(0, this._pauseResolvers.length);
+    for (const resolve of resolvers) resolve();
+    if (this.lastProgress) {
+      this._emitProgress({ ...this.lastProgress, paused: false });
+    }
+    return true;
+  }
+
+  _waitIfPaused() {
+    if (!this.paused || this.cancelRequested) return Promise.resolve();
+    return new Promise((resolve) => {
+      this._pauseResolvers.push(resolve);
+    });
+  }
+
   cancelActiveTransfer() {
     this.cancelRequested = true;
+    this.resumeTransfer();
     if (this.activeSocket) {
       try { this.activeSocket.destroy(); } catch {}
       this.activeSocket = null;
@@ -466,6 +513,7 @@ class DroprProtocol {
       try { this.activeRequest.destroy(); } catch {}
       this.activeRequest = null;
     }
+    this.activeResponse = null;
   }
 
   _connectMtls(host, port, expectedFpHex = null) {
@@ -578,16 +626,23 @@ class DroprProtocol {
     if (peer.send === false) throw new Error('Odesílání do tohoto zařízení je vypnuto.');
 
     const results = [];
-    for (const filePath of filePaths) {
+    const queueTotal = filePaths.length;
+    for (let i = 0; i < filePaths.length; i++) {
+      const filePath = filePaths[i];
       if (this.cancelRequested && results.length > 0) break;
-      const res = await this.sendFile(peer, filePath, { overrideHost, overridePort });
+      const res = await this.sendFile(peer, filePath, {
+        overrideHost,
+        overridePort,
+        queueIndex: i + 1,
+        queueTotal,
+      });
       results.push(res);
       if (!res.ok && res.cancelled) break;
     }
     return results;
   }
 
-  async sendFile(peer, filePath, { overrideHost = null, overridePort = null } = {}) {
+  async sendFile(peer, filePath, { overrideHost = null, overridePort = null, queueIndex = 1, queueTotal = 1 } = {}) {
     const host = overrideHost || peer.lastHost;
     const port = Number(overridePort || peer.lastPort);
     const fileName = sanitizeFileName(path.basename(filePath));
@@ -609,6 +664,7 @@ class DroprProtocol {
     }
 
     this.cancelRequested = false;
+    this.paused = false;
     const totalSize = stat.size;
     let socket = null;
     try {
@@ -644,6 +700,9 @@ class DroprProtocol {
       const startMs = Date.now();
       let copied = 0;
       let lastProgressAt = 0;
+      let windowStartMs = startMs;
+      let windowBytes = 0;
+      let instantBps = 0;
 
       if (remaining > 0) {
         const readStream = fs.createReadStream(filePath, {
@@ -652,21 +711,41 @@ class DroprProtocol {
           highWaterMark: CHUNK_SIZE_BYTES,
         });
         for await (const chunk of readStream) {
+          if (this.paused) {
+            await this._waitIfPaused();
+            windowStartMs = Date.now();
+            windowBytes = 0;
+          }
           if (this.cancelRequested) {
             readStream.destroy();
             break;
           }
+          if (this.listener.applyThrottle) await this.listener.applyThrottle(chunk.length);
           await writeRawAsync(socket, chunk);
           copied += chunk.length;
+          windowBytes += chunk.length;
+          if (this.listener.onBytes) this.listener.onBytes('tx', chunk.length);
           const now = Date.now();
           if (now - lastProgressAt >= 80 || copied >= remaining) {
+            const winElapsed = Math.max(1, now - windowStartMs);
+            if (winElapsed >= 150 || copied >= remaining) {
+              instantBps = Math.round((windowBytes * 1000) / winElapsed);
+              windowStartMs = now;
+              windowBytes = 0;
+            }
+            const avgBps = computeSpeed(copied, startMs);
+            const displayBps = instantBps > 0 ? instantBps : avgBps;
             lastProgressAt = now;
             this._emitProgress({
               peerName: peer.name,
               fileName,
               transferredBytes: resumeOffset + copied,
               totalBytes: totalSize,
-              bytesPerSecond: computeSpeed(copied, startMs),
+              bytesPerSecond: displayBps,
+              avgBytesPerSecond: avgBps,
+              etaSeconds: computeEtaSeconds(remaining - copied, displayBps),
+              queueIndex,
+              queueTotal,
               incoming: false,
               resumed,
             });
@@ -674,9 +753,12 @@ class DroprProtocol {
         }
       }
 
+      const durationMs = Math.max(1, Date.now() - startMs);
+      const avgBytesPerSecond = computeSpeed(copied, startMs);
+
       if (this.cancelRequested) {
         const msg = 'Přenos zrušen.';
-        this._emitFinished({ ok: false, cancelled: true, peerName: peer.name, fileName, message: msg, savedPath: null, incoming: false });
+        this._emitFinished({ ok: false, cancelled: true, peerName: peer.name, fileName, sizeBytes: totalSize, durationMs, avgBytesPerSecond, message: msg, savedPath: null, incoming: false });
         return { ok: false, cancelled: true, message: msg };
       }
 
@@ -684,12 +766,12 @@ class DroprProtocol {
       if (ack === MSG_DONE) {
         this.updatePeerEndpoint(peer.droprId, host, port);
         const msg = 'Odesláno a ověřeno (SHA-256).';
-        this._emitFinished({ ok: true, peerName: peer.name, fileName, message: msg, savedPath: filePath, incoming: false });
+        this._emitFinished({ ok: true, peerName: peer.name, fileName, sizeBytes: totalSize, durationMs, avgBytesPerSecond, sha256, message: msg, savedPath: filePath, incoming: false });
         return { ok: true, message: msg };
       }
 
       const msg = 'Kontrolní součet nesedí.';
-      this._emitFinished({ ok: false, peerName: peer.name, fileName, message: msg, savedPath: null, incoming: false });
+      this._emitFinished({ ok: false, peerName: peer.name, fileName, sizeBytes: totalSize, durationMs, avgBytesPerSecond, message: msg, savedPath: null, incoming: false });
       return { ok: false, message: msg };
     } catch (err) {
       const cancelled = this.cancelRequested;
@@ -717,6 +799,42 @@ class DroprProtocol {
     }
   }
 
+  async sendToMultiplePeers(targets, filePaths) {
+    const list = Array.isArray(targets) ? targets : [];
+    const files = Array.isArray(filePaths) ? filePaths : [];
+    if (list.length === 0 || files.length === 0) return [];
+    const outcomes = [];
+    this.cancelRequested = false;
+    for (const target of list) {
+      if (this.cancelRequested && outcomes.length > 0) break;
+      const peerId = typeof target === 'string' ? target : target.peerId;
+      const overrideHost = typeof target === 'object' ? target.overrideHost || null : null;
+      const overridePort = typeof target === 'object' ? target.overridePort || null : null;
+      try {
+        const results = await this.sendFiles(peerId, files, { overrideHost, overridePort });
+        const ok = results.every((r) => r.ok);
+        outcomes.push({ peerId, ok, results });
+        if (!ok && results.some((r) => r.cancelled)) break;
+      } catch (err) {
+        outcomes.push({ peerId, ok: false, error: err.message || String(err), results: [] });
+      }
+    }
+    return outcomes;
+  }
+
+  async sendTextNoteToMultiplePeers(targets, text) {
+    const content = String(text || '').trim();
+    if (!content) throw new Error('Text zprávy je prázdný.');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const tempFile = path.join(os.tmpdir(), `dropr-clip-${stamp}.txt`);
+    fs.writeFileSync(tempFile, content, 'utf8');
+    try {
+      return await this.sendToMultiplePeers(targets, [tempFile]);
+    } finally {
+      fs.rm(tempFile, () => {});
+    }
+  }
+
   async downloadBrowserQrLink(rawUrl) {
     const target = String(rawUrl || '').trim();
     if (!/^https?:\/\/\S+/i.test(target)) {
@@ -727,6 +845,7 @@ class DroprProtocol {
     const client = parsed.protocol === 'https:' ? https : http;
 
     this.cancelRequested = false;
+    this.paused = false;
     fs.mkdirSync(this.downloadDir, { recursive: true });
 
     return new Promise((resolve) => {
@@ -736,6 +855,7 @@ class DroprProtocol {
         if (finished) return;
         finished = true;
         this.activeRequest = null;
+        this.activeResponse = null;
         resolve(result);
       };
 
@@ -743,6 +863,7 @@ class DroprProtocol {
         parsed,
         { timeout: 30000 },
         (res) => {
+          this.activeResponse = res;
           if (res.statusCode !== 200) {
             res.resume();
             const msg = `Odkaz vypršel nebo není dostupný (HTTP ${res.statusCode}).`;
@@ -757,6 +878,9 @@ class DroprProtocol {
           const startMs = Date.now();
           let copied = 0;
           let lastProgressAt = 0;
+          let windowStartMs = startMs;
+          let windowBytes = 0;
+          let instantBps = 0;
 
           res.on('data', (chunk) => {
             if (this.cancelRequested) {
@@ -765,15 +889,29 @@ class DroprProtocol {
               return;
             }
             copied += chunk.length;
+            windowBytes += chunk.length;
+            if (this.listener.onBytes) this.listener.onBytes('rx', chunk.length);
             const now = Date.now();
             if (now - lastProgressAt >= 80 || (totalBytes > 0 && copied >= totalBytes)) {
+              const winElapsed = Math.max(1, now - windowStartMs);
+              if (winElapsed >= 150 || (totalBytes > 0 && copied >= totalBytes)) {
+                instantBps = Math.round((windowBytes * 1000) / winElapsed);
+                windowStartMs = now;
+                windowBytes = 0;
+              }
+              const avgBps = computeSpeed(copied, startMs);
+              const displayBps = instantBps > 0 ? instantBps : avgBps;
               lastProgressAt = now;
               this._emitProgress({
                 peerName: 'Browser QR',
                 fileName,
                 transferredBytes: copied,
                 totalBytes: Math.max(totalBytes, copied),
-                bytesPerSecond: computeSpeed(copied, startMs),
+                bytesPerSecond: displayBps,
+                avgBytesPerSecond: avgBps,
+                etaSeconds: totalBytes > 0 ? computeEtaSeconds(Math.max(0, totalBytes - copied), displayBps) : null,
+                queueIndex: 1,
+                queueTotal: 1,
                 incoming: true,
                 resumed: false,
               });
@@ -781,10 +919,12 @@ class DroprProtocol {
           });
 
           out.on('finish', () => {
+            const durationMs = Math.max(1, Date.now() - startMs);
+            const avgBytesPerSecond = computeSpeed(copied, startMs);
             if (this.cancelRequested) {
               fs.rm(tempPath, () => {});
               const msg = 'Stahování zrušeno.';
-              this._emitFinished({ ok: false, cancelled: true, peerName: 'Browser QR', fileName, message: msg, savedPath: null, incoming: true });
+              this._emitFinished({ ok: false, cancelled: true, peerName: 'Browser QR', fileName, sizeBytes: copied, durationMs, avgBytesPerSecond, message: msg, savedPath: null, incoming: true });
               return finish({ ok: false, cancelled: true, message: msg });
             }
             const dest = uniqueDestination(this.downloadDir, fileName);
@@ -797,7 +937,7 @@ class DroprProtocol {
               via: 'Browser QR',
             });
             const msg = `Uloženo: ${path.basename(dest)}`;
-            this._emitFinished({ ok: true, peerName: 'Browser QR', fileName: path.basename(dest), message: msg, savedPath: dest, incoming: true });
+            this._emitFinished({ ok: true, peerName: 'Browser QR', fileName: path.basename(dest), sizeBytes: copied, durationMs, avgBytesPerSecond, message: msg, savedPath: dest, incoming: true });
             finish({ ok: true, savedPath: dest, message: msg });
           });
 
@@ -971,6 +1111,7 @@ class DroprProtocol {
     }
 
     this.cancelRequested = false;
+    this.paused = false;
     const partPath = path.join(this.downloadDir, `.dropr-${safeShaPrefix(expectedSha)}.droprpart`);
     let existingSize = 0;
     try {
@@ -1000,24 +1141,48 @@ class DroprProtocol {
     const startMs = Date.now();
     let copied = 0;
     let lastProgressAt = 0;
+    let windowStartMs = startMs;
+    let windowBytes = 0;
+    let instantBps = 0;
 
     try {
       while (copied < remaining && !this.cancelRequested) {
+        if (this.paused) {
+          await this._waitIfPaused();
+          windowStartMs = Date.now();
+          windowBytes = 0;
+          if (this.cancelRequested) break;
+        }
         const chunk = await reader.readSome(Math.min(CHUNK_SIZE_BYTES, remaining - copied));
         if (!chunk) break;
+        if (this.listener.applyThrottle) await this.listener.applyThrottle(chunk.length);
         await new Promise((resolve, reject) => {
           out.write(chunk, (err) => (err ? reject(err) : resolve()));
         });
         copied += chunk.length;
+        windowBytes += chunk.length;
+        if (this.listener.onBytes) this.listener.onBytes('rx', chunk.length);
         const now = Date.now();
         if (now - lastProgressAt >= 80 || copied >= remaining) {
+          const winElapsed = Math.max(1, now - windowStartMs);
+          if (winElapsed >= 150 || copied >= remaining) {
+            instantBps = Math.round((windowBytes * 1000) / winElapsed);
+            windowStartMs = now;
+            windowBytes = 0;
+          }
+          const avgBps = computeSpeed(copied, startMs);
+          const displayBps = instantBps > 0 ? instantBps : avgBps;
           lastProgressAt = now;
           this._emitProgress({
             peerName: peer.name,
             fileName: path.basename(destPath),
             transferredBytes: resumeOffset + copied,
             totalBytes: sizeBytes,
-            bytesPerSecond: computeSpeed(copied, startMs),
+            bytesPerSecond: displayBps,
+            avgBytesPerSecond: avgBps,
+            etaSeconds: computeEtaSeconds(remaining - copied, displayBps),
+            queueIndex: 1,
+            queueTotal: 1,
             incoming: true,
             resumed,
           });
@@ -1029,9 +1194,12 @@ class DroprProtocol {
       throw err;
     }
 
+    const durationMs = Math.max(1, Date.now() - startMs);
+    const avgBytesPerSecond = computeSpeed(copied, startMs);
+
     if (this.cancelRequested) {
       fs.rm(partPath, () => {});
-      this._emitFinished({ ok: false, cancelled: true, peerName: peer.name, fileName, message: 'Přenos zrušen.', savedPath: null, incoming: true });
+      this._emitFinished({ ok: false, cancelled: true, peerName: peer.name, fileName, sizeBytes, durationMs, avgBytesPerSecond, message: 'Přenos zrušen.', savedPath: null, incoming: true });
       return;
     }
 
@@ -1043,6 +1211,9 @@ class DroprProtocol {
         ok: false,
         peerName: peer.name,
         fileName,
+        sizeBytes,
+        durationMs,
+        avgBytesPerSecond,
         message: 'Kontrolní součet nesedí. Dočasný soubor smazán.',
         savedPath: null,
         incoming: true,
@@ -1070,6 +1241,10 @@ class DroprProtocol {
       ok: true,
       peerName: peer.name,
       fileName: savedName,
+      sizeBytes,
+      durationMs,
+      avgBytesPerSecond,
+      sha256: actualSha,
       message: `Uloženo: ${savedName}`,
       savedPath: destPath,
       incoming: true,
@@ -1078,10 +1253,14 @@ class DroprProtocol {
   }
 
   _emitProgress(progress) {
-    if (this.listener.onProgress) this.listener.onProgress(progress);
+    const payload = { ...progress, paused: Boolean(progress.paused ?? this.paused) };
+    this.lastProgress = payload;
+    if (this.listener.onProgress) this.listener.onProgress(payload);
   }
 
   _emitFinished(info) {
+    this.lastProgress = null;
+    this.paused = false;
     if (this.listener.onTransferFinished) this.listener.onTransferFinished(info);
   }
 

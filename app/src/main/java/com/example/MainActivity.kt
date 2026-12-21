@@ -305,6 +305,7 @@ class MainActivity : FragmentActivity() {
                             onDroprUri = { uri ->
                                 if (!this@MainActivity.isFinishing && !this@MainActivity.isDestroyed) {
                                     viewModel.joinFromTicketUri(uri) {
+                                        viewModel.triggerErrorHaptic()
                                         runOnUiThread {
                                             if (!this@MainActivity.isFinishing && !this@MainActivity.isDestroyed) {
                                                 Toast.makeText(this@MainActivity, R.string.nfc_invalid_tag, Toast.LENGTH_SHORT).show()
@@ -314,6 +315,7 @@ class MainActivity : FragmentActivity() {
                                 }
                             },
                             onInvalid = {
+                                viewModel.triggerErrorHaptic()
                                 if (!this@MainActivity.isFinishing && !this@MainActivity.isDestroyed) {
                                     Toast.makeText(this@MainActivity, R.string.nfc_invalid_tag, Toast.LENGTH_SHORT).show()
                                 }
@@ -539,6 +541,7 @@ class MainActivity : FragmentActivity() {
                         onStartHotspot = viewModel::startOfflineHotspot,
                         onStopHotspot = viewModel::stopOfflineHotspot,
                         onSelectDevice = viewModel::startSendingToDevice,
+                        onSendToAll = viewModel::sendItemsToAll,
                         onAcceptIncoming = { isKnown ->
                             if (!isKnown && prefs.biometricUnknownSender) {
                                 promptBiometric { viewModel.acceptIncomingOffer() }

@@ -102,33 +102,31 @@
   will-change: transform;
 }
 
-/* Živý radarový indikátor v sekci Poblíž */
-#nearby-empty {
-  position: relative;
-  padding-left: 30px;
+/* Hledání zařízení: jen jemně se otáčející ikona Dropr bez radaru */
+@keyframes nearby-icon-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
 }
-#nearby-empty::before,
-#nearby-empty::after {
-  content: "";
-  position: absolute;
-  left: 16px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
+.nearby-scan-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 12px 0 8px;
 }
-#nearby-empty::before {
-  background: var(--accent);
-  animation: pulse 1.6s ease-in-out infinite;
-}
-#nearby-empty::after {
-  border: 1.5px solid var(--accent);
-  animation: radar-ring 1.9s ease-out infinite;
-}
-.app.collapsed #nearby-empty::before,
-.app.collapsed #nearby-empty::after {
+.nearby-scan-wrap.hidden {
   display: none;
+}
+.nearby-scan-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  opacity: 0.9;
+  animation: nearby-icon-spin 3.8s linear infinite;
+  user-select: none;
+}
+.app.collapsed .nearby-scan-icon {
+  width: 22px;
+  height: 22px;
 }
 
 /* Pulzující tečky stavu */
@@ -183,13 +181,41 @@
   animation: dropzone-glow 1.4s ease-in-out infinite;
 }
 
-/* Aktivní stav a nástup položek v postranním panelu */
+/* Aktivní stav, jemné animace ikon a nástup položek v postranním panelu */
+.brand .logo {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+.brand:hover .logo {
+  transform: scale(1.06) rotate(-4deg);
+}
+
+.icon-btn svg {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease;
+}
+.icon-btn:hover svg {
+  transform: scale(1.08);
+}
+.icon-btn:active svg {
+  transform: scale(0.92);
+}
+.icon-btn[aria-expanded="false"] svg {
+  transform: scaleX(-1);
+}
+.icon-btn[aria-expanded="false"]:hover svg {
+  transform: scaleX(-1) scale(1.08);
+}
+
 .devices .nav-btn {
   animation: nav-item-in 220ms var(--ease) both;
 }
 .nav-btn {
   position: relative;
-  transition: background-color 160ms ease, color 160ms ease, transform 160ms var(--ease);
+  transition:
+    background-color 180ms var(--ease),
+    border-color 180ms var(--ease),
+    color 180ms var(--ease),
+    transform 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease;
 }
 .nav-btn::before {
   content: "";
@@ -202,7 +228,7 @@
   background: var(--accent);
   transform: translateY(-50%) scaleY(0);
   opacity: 0;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
 }
 .nav-btn.active::before {
   transform: translateY(-50%) scaleY(1);
@@ -218,6 +244,62 @@
   transform: none;
 }
 
+.nav-btn .icon-wrap {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-btn .icon {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease;
+}
+.nav-btn .nav-text b,
+.nav-btn .nav-text small {
+  transition: color 180ms ease, opacity 180ms ease;
+}
+.nav-btn .status-dot {
+  transition: border-color 180ms ease, background-color 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-btn .nav-badge {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, color 180ms ease;
+}
+
+/* Jemná reakce ikon na najetí */
+.nav-btn:hover .icon-wrap {
+  transform: scale(1.06);
+}
+.nav-btn:active .icon-wrap {
+  transform: scale(0.93);
+}
+.nav-btn:hover .status-dot {
+  transform: scale(1.1);
+}
+.nav-btn:hover .nav-badge {
+  transform: scale(1.06);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.nav-btn.active .nav-badge {
+  background: rgba(66, 184, 131, 0.22);
+  color: #a6e3c6;
+}
+
+/* Decentní specifické pohyby hlavních ikon */
+#home-btn:hover .icon { transform: translateY(-1px); }
+#add-btn:hover .icon { transform: rotate(90deg); }
+#received-btn:hover .icon { transform: translateY(1.5px); }
+#share-btn:hover .icon { transform: scale(1.06); }
+#monitor-btn:hover .icon { transform: scale(1.06); }
+#settings-btn:hover .icon { transform: rotate(32deg); }
+
+.app.collapsed .nav-btn:hover .icon-wrap {
+  transform: scale(1.12);
+}
+
+.nearby-scan-icon {
+  transition: opacity 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nearby-scan-wrap:hover .nearby-scan-icon {
+  opacity: 1;
+}
+
 /* Šířka panelu (při tažení myší bez animace, aby šla ruka s okrajem) */
 .app { transition: grid-template-columns 220ms var(--ease); }
 .drag-strip { transition: left 220ms var(--ease); }
@@ -226,7 +308,7 @@
 
 /* Mikro-interakce tlačítek a karet */
 .icon-btn, .pill-btn, .row, .segmented button, .title-input, .meta-pill {
-  transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease), box-shadow 180ms ease, filter 150ms ease;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 170ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, filter 150ms ease;
 }
 .quick-card {
   transition: background-color 160ms ease, transform 180ms var(--ease), box-shadow 200ms ease;
@@ -244,6 +326,9 @@
 .nav-btn:active, .icon-btn:active, .pill-btn:active, .quick-card:active {
   transform: scale(0.97);
 }
+.app.collapsed .nav-btn:active {
+  transform: scale(0.94);
+}
 .resizer::after { transition: background-color 140ms ease; }
 .swatch { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
 input[type="radio"] { transition: border-color 140ms ease, background 140ms ease; }
@@ -251,6 +336,101 @@ input[type="radio"] { transition: border-color 140ms ease, background 140ms ease
 input.switch { transition: background-color 180ms ease; }
 input.switch::after { transition: left 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, transform 160ms ease; }
 input.switch:active::after { transform: scale(0.9); }
+
+/* Jemný vizuální vibrační efekt (haptická odezva na desktopu) */
+@keyframes tactile-bump {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  18%  { transform: translate3d(-2px, 0, 0) scale(0.988); }
+  36%  { transform: translate3d(2px, 0, 0) scale(1.016); }
+  54%  { transform: translate3d(-1.5px, 0, 0) scale(1.008); }
+  74%  { transform: translate3d(1px, 0, 0) scale(1.003); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes tactile-soft {
+  0%   { transform: scale(1); }
+  30%  { transform: scale(1.028); }
+  62%  { transform: scale(0.992); }
+  100% { transform: scale(1); }
+}
+
+.bump {
+  animation: tactile-bump 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bump-soft {
+  animation: tactile-soft 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tactile-drop {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  22%  { transform: translate3d(0, 2px, 0) scale(0.986); }
+  50%  { transform: translate3d(0, -1px, 0) scale(1.012); box-shadow: 0 0 0 2px rgba(66, 184, 131, 0.38); }
+  76%  { transform: translate3d(0, 0.5px, 0) scale(0.998); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes tactile-pair {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  16%  { transform: translate3d(-2.5px, 0, 0) scale(0.985); }
+  34%  { transform: translate3d(2.5px, 0, 0) scale(1.018); box-shadow: 0 0 0 2px rgba(108, 157, 196, 0.42); }
+  52%  { transform: translate3d(-1.5px, 0, 0) scale(0.996); }
+  72%  { transform: translate3d(1.5px, 0, 0) scale(1.01); box-shadow: 0 0 0 1px rgba(66, 184, 131, 0.32); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes tactile-success {
+  0%   { transform: scale(1); }
+  28%  { transform: translate3d(0, -2px, 0) scale(1.016); box-shadow: 0 0 0 2px rgba(66, 184, 131, 0.45); }
+  58%  { transform: translate3d(0, 0.5px, 0) scale(0.996); }
+  100% { transform: scale(1); }
+}
+
+@keyframes tactile-error {
+  0%   { transform: translate3d(0, 0, 0); }
+  20%  { transform: translate3d(-3px, 0, 0); box-shadow: 0 0 0 1.5px rgba(224, 108, 117, 0.45); }
+  45%  { transform: translate3d(3px, 0, 0); }
+  70%  { transform: translate3d(-2px, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+.bump-drop {
+  animation: tactile-drop 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bump-pair {
+  animation: tactile-pair 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bump-success {
+  animation: tactile-success 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bump-error {
+  animation: tactile-error 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toast-with-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.toast-action {
+  appearance: none;
+  border: 1px solid rgba(66, 184, 131, 0.45);
+  background: rgba(66, 184, 131, 0.16);
+  color: #e4fff0;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+.toast-action:hover {
+  background: rgba(66, 184, 131, 0.28);
+  transform: translateY(-1px);
+}
+.toast-action:active {
+  transform: scale(0.95);
+}
 
 /* Vypnuté animace (z nastavení nebo ze systému) */
 .no-motion *, .no-motion *::before, .no-motion *::after { animation: none !important; transition: none !important; }

@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, ipcMain, dialog, shell, BrowserWindow, Notification } = require('electron');
+const { app, ipcMain, dialog, shell, BrowserWindow, Notification, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -8,6 +8,7 @@ const { DroprProtocol, parseAnyDroprLink } = require('./protocol');
 const { DroprMdns } = require('./mdns');
 const { BrowserShareServer } = require('./browser-share');
 const { renderQrSvg } = require('./qr');
+const { NetworkMonitor } = require('./network-monitor');
 
 function loadAppConfig(configDir) {
   try {
@@ -39,6 +40,8 @@ function registerIpc(getMainWindow) {
 
   let onExistsPolicy = ['ask', 'rename', 'overwrite'].includes(savedCfg.onExists) ? savedCfg.onExists : 'ask';
   let roomCode = typeof savedCfg.roomCode === 'string' ? savedCfg.roomCode : '';
+  let autoCopyClipboard = Boolean(savedCfg.autoCopyClipboard);
+  const initialThrottleBps = Math.max(0, Number(savedCfg.throttleLimitBps) || 0);
 
   const pendingPrompts = new Map();
   let promptSeq = 0;
@@ -72,6 +75,12 @@ function registerIpc(getMainWindow) {
 
   let mdns = null;
 
+  const monitor = new NetworkMonitor({
+    throttleLimitBps: initialThrottleBps,
+    onTelemetry: (snapshot) => sendToUi('dropr:telemetry', snapshot),
+  });
+  monitor.start(1000);
+
   const protocol = new DroprProtocol({
     configDir,
     downloadDir: initialDownloadDir,
@@ -81,11 +90,45 @@ function registerIpc(getMainWindow) {
       confirmIncomingFile: (data) => askUi('incoming', data, false, 70000),
       confirmOverwrite: (data) => askUi('overwrite', data, 'rename', 45000),
       getOnExists: () => onExistsPolicy,
-      onProgress: (progress) => sendToUi('dropr:progress', progress),
-      onTransferFinished: (info) => sendToUi('dropr:finished', info),
+      onBytes: (dir, bytes) => monitor.recordBytes(dir, bytes),
+      applyThrottle: (bytes) => monitor.applyThrottle(bytes),
+      onProgress: (progress) => {
+        monitor.setActiveTransfer(progress);
+        sendToUi('dropr:progress', progress);
+      },
+      onTransferFinished: (info) => {
+        monitor.recordTransferFinished(info);
+        sendToUi('dropr:finished', info);
+        if (
+          info &&
+          info.ok &&
+          info.incoming &&
+          info.savedPath &&
+          Number(info.sizeBytes) > 0 &&
+          Number(info.sizeBytes) <= 65536 &&
+          /^dropr-(note|clip|poznamka).*\.(txt)$/i.test(String(info.fileName || ''))
+        ) {
+          try {
+            const text = fs.readFileSync(info.savedPath, 'utf8').trim();
+            if (text) {
+              if (autoCopyClipboard) clipboard.writeText(text);
+              monitor.recordLog('transfer', `Přijat text ze schránky od ${info.peerName}${autoCopyClipboard ? ' (zkopírováno)' : ''}.`);
+              sendToUi('dropr:clipboard-received', {
+                text,
+                peerName: info.peerName,
+                fileName: info.fileName,
+                autoCopied: autoCopyClipboard,
+              });
+            }
+          } catch {}
+        }
+      },
       onPeersChanged: (peers) => sendToUi('dropr:peers', peers),
       onHistoryChanged: (history) => sendToUi('dropr:history', history),
-      onStatus: (message) => sendToUi('dropr:status', { message }),
+      onStatus: (message) => {
+        monitor.recordLog('system', message);
+        sendToUi('dropr:status', { message });
+      },
     },
   });
 
@@ -124,9 +167,11 @@ function registerIpc(getMainWindow) {
         onPeersChanged: syncEndpointsFromMdns,
       });
       mdns.start();
+      monitor.recordLog('network', `mTLS 1.3 server běží na portu ${port}, mDNS vyhledávání aktivní.`);
       sendToUi('dropr:info', { ...protocol.getInfo(), roomCode });
     })
     .catch((err) => {
+      monitor.recordLog('error', `Nepodařilo se spustit server: ${err.message}`);
       sendToUi('dropr:status', { message: `Nepodařilo se spustit server: ${err.message}`, error: true });
     });
 
@@ -208,6 +253,7 @@ function registerIpc(getMainWindow) {
       history: protocol.getHistory(),
       browserShare: browserShare.getState(),
       onExists: onExistsPolicy,
+      autoCopyClipboard,
     };
   });
 
@@ -217,6 +263,8 @@ function registerIpc(getMainWindow) {
       downloadDir: protocol.downloadDir,
       onExists: onExistsPolicy,
       roomCode,
+      autoCopyClipboard,
+      throttleLimitBps: monitor.getThrottleLimitBps(),
     });
   };
 
@@ -366,12 +414,102 @@ function registerIpc(getMainWindow) {
     }
   });
 
+  const getBroadcastTargets = () => {
+    const discoveredList = mdns ? mdns.getPeers() : [];
+    const discoveredMap = new Map(discoveredList.map((d) => [d.droprId, d]));
+    return protocol
+      .getPairedPeers()
+      .filter((p) => p.trust !== 'block' && p.send !== false)
+      .map((p) => {
+        const live = discoveredMap.get(p.droprId);
+        return {
+          peerId: p.droprId,
+          name: p.name,
+          overrideHost: live ? live.host : null,
+          overridePort: live ? live.port : null,
+          reachable: Boolean(live || (p.lastHost && p.lastPort > 0)),
+        };
+      })
+      .filter((t) => t.reachable);
+  };
+
+  ipcMain.handle('dropr:send-to-all', async (_e, { filePaths } = {}) => {
+    if (!Array.isArray(filePaths) || filePaths.length === 0) {
+      return { ok: false, error: 'Nevybrány žádné soubory.' };
+    }
+    const valid = filePaths.filter((f) => typeof f === 'string' && fs.existsSync(f));
+    if (valid.length === 0) return { ok: false, error: 'Soubory nebyly nalezeny.' };
+    const targets = getBroadcastTargets();
+    if (targets.length === 0) return { ok: false, error: 'Žádné dostupné spárované zařízení.' };
+    monitor.recordLog('transfer', `Hromadné odesílání ${valid.length} souborů do ${targets.length} zařízení.`);
+    try {
+      const outcomes = await protocol.sendToMultiplePeers(targets, valid);
+      const sentCount = outcomes.filter((o) => o.ok).length;
+      return { ok: sentCount === targets.length, sentCount, totalCount: targets.length, outcomes };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('dropr:send-clipboard', async (_e, { peerId } = {}) => {
+    const text = (clipboard.readText() || '').trim();
+    if (!text) return { ok: false, error: 'Schránka je prázdná.' };
+    if (text.length > 65536) return { ok: false, error: 'Text ve schránce je příliš dlouhý (max 64 kB).' };
+
+    if (typeof peerId === 'string' && peerId) {
+      const discovered = mdns ? mdns.getPeers().find((p) => p.droprId === peerId) : null;
+      try {
+        const results = await protocol.sendTextNote(peerId, text, {
+          overrideHost: discovered ? discovered.host : null,
+          overridePort: discovered ? discovered.port : null,
+        });
+        return { ok: results.every((r) => r.ok), sentCount: results.every((r) => r.ok) ? 1 : 0, totalCount: 1, results };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    }
+
+    const targets = getBroadcastTargets();
+    if (targets.length === 0) return { ok: false, error: 'Žádné dostupné spárované zařízení.' };
+    monitor.recordLog('transfer', `Sdílení schránky do ${targets.length} zařízení.`);
+    try {
+      const outcomes = await protocol.sendTextNoteToMultiplePeers(targets, text);
+      const sentCount = outcomes.filter((o) => o.ok).length;
+      return { ok: sentCount === targets.length, sentCount, totalCount: targets.length, outcomes };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('dropr:write-clipboard', (_e, text) => {
+    clipboard.writeText(String(text || ''));
+    return true;
+  });
+
+  ipcMain.handle('dropr:set-auto-copy-clipboard', (_e, enabled) => {
+    autoCopyClipboard = Boolean(enabled);
+    persistCfg();
+    return autoCopyClipboard;
+  });
+
   ipcMain.handle('dropr:download-link', async (_e, url) => {
     try {
       return await protocol.downloadBrowserQrLink(String(url || ''));
     } catch (err) {
       return { ok: false, error: err.message };
     }
+  });
+
+  ipcMain.handle('dropr:pause-transfer', () => {
+    const ok = protocol.pauseTransfer();
+    monitor.recordLog('transfer', 'Přenos pozastaven.');
+    return ok;
+  });
+
+  ipcMain.handle('dropr:resume-transfer', () => {
+    const ok = protocol.resumeTransfer();
+    if (ok) monitor.recordLog('transfer', 'Přenos pokračuje.');
+    return ok;
   });
 
   ipcMain.handle('dropr:cancel-transfer', () => {
@@ -401,8 +539,70 @@ function registerIpc(getMainWindow) {
     return browserShare.getState();
   });
 
+  // --- Monitor sítě a výkonu ---
+  ipcMain.handle('monitor:get-snapshot', () => monitor.getSnapshot());
+
+  ipcMain.handle('monitor:set-throttle', (_e, limitBps) => {
+    const applied = monitor.setThrottleLimitBps(limitBps);
+    persistCfg();
+    const snap = monitor.getSnapshot();
+    sendToUi('dropr:telemetry', snap);
+    return { ok: true, limitBps: applied, snapshot: snap };
+  });
+
+  ipcMain.handle('monitor:run-benchmark', async (_e, opts) => {
+    try {
+      const res = await monitor.runBenchmark(opts || {});
+      sendToUi('dropr:telemetry', monitor.getSnapshot());
+      return res;
+    } catch (err) {
+      monitor.recordLog('error', `Test propustnosti selhal: ${err.message}`);
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('monitor:probe-peer', async (_e, { host, port } = {}) => {
+    const res = await monitor.probePeer(host, port);
+    sendToUi('dropr:telemetry', monitor.getSnapshot());
+    return res;
+  });
+
+  ipcMain.handle('monitor:clear-stats', () => {
+    monitor.clearStats();
+    const snap = monitor.getSnapshot();
+    sendToUi('dropr:telemetry', snap);
+    return snap;
+  });
+
+  ipcMain.handle('monitor:export-log', async (e, format = 'csv') => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const isJson = format === 'json';
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    const res = await dialog.showSaveDialog(win, {
+      title: 'Exportovat protokol sítě Dropr',
+      defaultPath: path.join(app.getPath('downloads'), `dropr-monitor-${stamp}.${isJson ? 'json' : 'csv'}`),
+      filters: [
+        isJson
+          ? { name: 'JSON', extensions: ['json'] }
+          : { name: 'CSV', extensions: ['csv'] },
+      ],
+    });
+    if (res.canceled || !res.filePath) return { ok: false, cancelled: true };
+    try {
+      const content = isJson
+        ? JSON.stringify(monitor.getSnapshot(), null, 2)
+        : monitor.formatLogsCsv();
+      fs.writeFileSync(res.filePath, content, 'utf8');
+      monitor.recordLog('system', `Protokol exportován do ${path.basename(res.filePath)}.`);
+      return { ok: true, filePath: res.filePath };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
   return {
     shutdown: async () => {
+      monitor.stop();
       for (const entry of pendingPrompts.values()) entry.resolve(false);
       pendingPrompts.clear();
       if (mdns) mdns.stop();

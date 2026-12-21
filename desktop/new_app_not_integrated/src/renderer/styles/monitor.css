@@ -1,0 +1,339 @@
+/* Real-time Monitor sítě, graf rychlosti a pokročilé systémy */
+
+.page.monitor {
+  max-width: 900px;
+}
+
+.mon-hero-card {
+  padding: 18px 20px 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.mon-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.mon-chart-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mon-chart-title b {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.mon-chart-title small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mon-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mon-legend-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+
+.mon-legend-toggle.active {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.mon-legend-toggle:not(.active) {
+  opacity: 0.48;
+}
+
+.mon-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.mon-swatch.rx { background: #42b883; }
+.mon-swatch.tx { background: #6c9dc4; }
+.mon-swatch.sys { background: #9aa7b2; }
+
+.mon-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 220px;
+  border-radius: 12px;
+  background: rgba(9, 13, 17, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+
+#monitor-chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mon-tooltip {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  pointer-events: none;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(13, 18, 22, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 11.5px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+/* KPI mřížka */
+.mon-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.mon-kpi {
+  padding: 13px 15px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mon-kpi small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.mon-kpi b {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.mon-kpi b.rx { color: #7dd1aa; }
+.mon-kpi b.tx { color: #9ec0dc; }
+
+.mon-kpi span {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Aktivní přenos uvnitř monitoru */
+.mon-active-card {
+  padding: 14px 18px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  border: 1px solid rgba(66, 184, 131, 0.28);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mon-active-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.mon-active-top b {
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mon-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mon-badge.ok {
+  background: rgba(66, 184, 131, 0.14);
+  color: #7dd1aa;
+}
+
+.mon-badge.warn {
+  background: rgba(201, 138, 75, 0.16);
+  color: #e0b07d;
+}
+
+.mon-badge.err {
+  background: rgba(239, 110, 110, 0.16);
+  color: #f3a4a4;
+}
+
+/* Benchmark pruhy */
+.mon-bench-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  padding: 14px 18px 6px;
+}
+
+.mon-bench-stat {
+  padding: 10px 12px;
+  border-radius: var(--radius-item);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.mon-bench-stat small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.mon-bench-stat b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mon-bench-bars {
+  padding: 10px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mon-bar-row {
+  display: grid;
+  grid-template-columns: 96px 1fr 78px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mon-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.mon-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #42b883;
+  transition: width 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mon-bar-fill.alt {
+  background: #6c9dc4;
+}
+
+/* Dvoupaneelová sekce pro rozhraní & protokol */
+.mon-two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.mon-two-col .group {
+  margin-top: 0;
+}
+
+/* Živý systémový protokol */
+.mon-log-list {
+  max-height: 240px;
+  overflow-y: auto;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 12px;
+}
+
+.mon-log-row {
+  display: grid;
+  grid-template-columns: 64px 70px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  padding: 9px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.mon-log-row:first-child {
+  border-top: 0;
+}
+
+.mon-log-time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mon-log-cat {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.mon-log-cat.transfer { color: #7dd1aa; }
+.mon-log-cat.network { color: #9ec0dc; }
+.mon-log-cat.error { color: #f3a4a4; }
+
+.mon-log-msg {
+  color: var(--text);
+  word-break: break-word;
+}
+
+/* Mini sparkline v plovoucí liště přenosu */
+.transfer-sparkline {
+  display: block;
+  width: 100%;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(9, 13, 17, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}

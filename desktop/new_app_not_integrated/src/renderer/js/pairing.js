@@ -53,10 +53,18 @@ function createPairing(root) {
     }, 1000);
   }
 
-  if (newBtn) newBtn.addEventListener('click', newCode);
+  if (newBtn) {
+    newBtn.addEventListener('click', () => {
+      UI.haptic('pair', qr || newBtn);
+      newCode();
+    });
+  }
   if (copyUriBtn) {
     copyUriBtn.addEventListener('click', () => {
-      if (currentUri) UI.copyText(currentUri, 'Párovací odkaz zkopírován');
+      if (currentUri) {
+        UI.haptic('tap', copyUriBtn);
+        UI.copyText(currentUri, 'Párovací odkaz zkopírován');
+      }
     });
   }
 

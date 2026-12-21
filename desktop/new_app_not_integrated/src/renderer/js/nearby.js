@@ -17,13 +17,17 @@
 
   const pairing = createPairing(document.getElementById('nearby-main'));
   let activeNearbyId = null;
+  const seenNearbyIds = new Set();
 
   function renderNearbyList(nearby) {
     const activeView = Views.current();
     const activeKey = Views.currentKey();
+    const newButtons = [];
 
     list.replaceChildren(
       ...nearby.map((d) => {
+        const isNew = !seenNearbyIds.has(d.droprId);
+        seenNearbyIds.add(d.droprId);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'nav-btn';
@@ -48,12 +52,13 @@
         text.append(b, small);
 
         btn.append(wrap, text);
+        if (isNew) newButtons.push(btn);
         return btn;
       })
     );
 
+    newButtons.forEach((btn) => UI.haptic('tap', btn));
     emptyNote.classList.toggle('hidden', nearby.length > 0);
-    emptyNote.textContent = 'Nikdo poblíž v místní síti';
   }
 
   function renderNearbyDetail() {
@@ -75,15 +80,19 @@
     const token = tokenInput.value.trim();
     if (!peer) return;
     if (!token) {
+      UI.haptic('error', tokenInput);
       UI.toast('Vlož jednorázový token z telefonu.', 'error');
       return;
     }
+    UI.haptic('pair', connectBtn);
     UI.toast(`Připojuji se k ${peer.name}…`, 'info', 2000);
     const res = await api.initiatePairing(peer.host, peer.port, token);
     if (res.ok) {
+      UI.haptic('success', 'nearby-main');
       tokenInput.value = '';
       Views.show('device', res.peer ? res.peer.droprId : peer.droprId);
     } else {
+      UI.haptic('error', connectBtn);
       UI.toast(res.error || 'Párování se nezdařilo.', 'error');
     }
   });

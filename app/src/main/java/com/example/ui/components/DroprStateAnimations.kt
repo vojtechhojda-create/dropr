@@ -70,91 +70,23 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Calm, eye-friendly rotating loading indicator with a single soft arc,
- * subtle Dropr mark, and quiet pulsing dots (no harsh neon or rainbow sweep).
+ * Clean device search animation: just the gently counter-rotating Dropr icon
+ * with no extra outer ring, radar wave, or dots.
  */
 @Composable
 fun SearchingLoadingAnimation(
     modifier: Modifier = Modifier,
-    diameter: Dp = 140.dp,
-    showDots: Boolean = true,
+    diameter: Dp = 96.dp,
+    showDots: Boolean = false,
 ) {
-    val accent = DroprCyan
-    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
-    val transition = rememberInfiniteTransition(label = "searching_loading")
-    val outerAngle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "loading_outer_angle",
-    )
-    val dotPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "loading_dot_phase",
-    )
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Box(
+        modifier = modifier.size(diameter),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier.size(diameter),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val strokeWidth = (diameter * 0.03f).toPx().coerceIn(2.8.dp.toPx(), 4.dp.toPx())
-                val radius = size.minDimension / 2f - strokeWidth * 2f
-
-                // Quiet neutral track ring
-                drawCircle(
-                    color = trackColor,
-                    radius = radius,
-                    center = center,
-                    style = Stroke(width = strokeWidth),
-                )
-
-                // Soft single-tone rotating arc with faded tail
-                rotate(degrees = outerAngle, pivot = center) {
-                    val arcBrush = Brush.sweepGradient(
-                        0.0f to Color.Transparent,
-                        0.45f to accent.copy(alpha = 0.14f),
-                        0.85f to accent.copy(alpha = 0.72f),
-                        1.0f to accent.copy(alpha = 0.10f),
-                        center = center,
-                    )
-                    drawArc(
-                        brush = arcBrush,
-                        startAngle = -90f,
-                        sweepAngle = 140f,
-                        useCenter = false,
-                        topLeft = Offset(center.x - radius, center.y - radius),
-                        size = Size(radius * 2f, radius * 2f),
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                    )
-                }
-            }
-
-            DroprBrandMark(
-                badgeSize = diameter * 0.34f,
-                mode = DroprMarkMode.IDLE,
-                emeraldColor = DroprEmeraldBright.copy(alpha = 0.88f),
-                mintColor = DroprSky.copy(alpha = 0.82f),
-            )
-        }
-
-        if (showDots) {
-            Spacer(Modifier.height(10.dp))
-            ColorfulLoadingDots(dotSize = 6.dp)
-        }
+        DroprBrandMark(
+            badgeSize = (diameter * 0.62f).coerceIn(52.dp, 88.dp),
+            mode = DroprMarkMode.SCANNING,
+        )
     }
 }
 

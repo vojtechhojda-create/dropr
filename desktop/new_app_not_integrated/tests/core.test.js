@@ -19,6 +19,7 @@ const { encodeQr, renderQrSvg } = require('../src/main/qr');
 const { encodeModifiedUtf8, decodeModifiedUtf8 } = require('../src/main/stream-codec');
 const { buildPtrQuery, buildAnnouncement, parseMdnsPacket } = require('../src/main/mdns');
 const { BrowserShareServer } = require('../src/main/browser-share');
+const { NetworkMonitor, TokenBucket } = require('../src/main/network-monitor');
 const {
   DroprProtocol,
   parsePairingUri,
@@ -249,5 +250,117 @@ test('BrowserShareServer serves file once and invalidates link afterwards', asyn
   } finally {
     await srv.stop();
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('NetworkMonitor tracks throughput samples, peaks, logs, CSV export, and runs real TCP benchmark', async () => {
+  const mon = new NetworkMonitor({ throttleLimitBps: 0 });
+  mon.recordBytes('rx', 1024 * 1024);
+  mon.recordBytes('tx', 512 * 1024);
+  const snap1 = mon.tick();
+  assert.equal(snap1.totalRxBytes, 1024 * 1024);
+  assert.equal(snap1.totalTxBytes, 512 * 1024);
+  assert.ok(snap1.peakRxBps > 0);
+  assert.ok(snap1.samples.length === 1);
+
+  mon.recordTransferFinished({
+    ok: true,
+    incoming: true,
+    peerName: 'Pixel 8',
+    fileName: 'video.mp4',
+    sizeBytes: 1024 * 1024,
+    durationMs: 250,
+    avgBytesPerSecond: 4 * 1024 * 1024,
+    sha256: 'abc123',
+    message: 'Uloženo',
+  });
+  const snap2 = mon.getSnapshot();
+  assert.equal(snap2.completedCount, 1);
+  assert.equal(snap2.verifiedCount, 1);
+  assert.ok(mon.formatLogsCsv().includes('video.mp4'));
+
+  const bench = await mon.runBenchmark({ payloadBytes: 2 * 1024 * 1024 });
+  assert.equal(bench.ok, true);
+  assert.ok(bench.result.mbPerSec > 0);
+  assert.ok(bench.result.avgRttMs >= 0);
+
+  const probeFail = await mon.probePeer('127.0.0.1', 1, 200);
+  assert.equal(probeFail.ok, false);
+
+  mon.clearStats();
+  assert.equal(mon.getSnapshot().totalRxBytes, 0);
+  assert.equal(mon.getSnapshot().samples.length, 0);
+
+  const bucket = new TokenBucket(1024 * 1024);
+  await bucket.consume(1024);
+});
+
+test('DroprProtocol pause/resume gate and Send-to-All broadcast work reliably', async () => {
+  const root = makeTempDir('dropr-bcast-');
+  const dirA = path.join(root, 'a');
+  const dirB = path.join(root, 'b');
+  const dirC = path.join(root, 'c');
+  const dlA = path.join(root, 'dl-a');
+  const dlB = path.join(root, 'dl-b');
+  const dlC = path.join(root, 'dl-c');
+  const clipFile = path.join(root, 'dropr-clip-test.txt');
+  fs.writeFileSync(clipFile, 'Ahoj všem zařízením!', 'utf8');
+
+  const nodeA = new DroprProtocol({
+    configDir: dirA,
+    downloadDir: dlA,
+    deviceName: 'Sender',
+    listener: { confirmPairing: async () => true, confirmIncomingFile: async () => true },
+  });
+  const nodeB = new DroprProtocol({
+    configDir: dirB,
+    downloadDir: dlB,
+    deviceName: 'Peer-B',
+    listener: { confirmPairing: async () => true, confirmIncomingFile: async () => true, getOnExists: () => 'rename' },
+  });
+  const nodeC = new DroprProtocol({
+    configDir: dirC,
+    downloadDir: dlC,
+    deviceName: 'Peer-C',
+    listener: { confirmPairing: async () => true, confirmIncomingFile: async () => true, getOnExists: () => 'rename' },
+  });
+
+  try {
+    // 1. Pause/Resume gate blocks and releases immediately
+    let resumed = false;
+    assert.equal(nodeA.pauseTransfer(), true);
+    assert.equal(nodeA.isPaused(), true);
+    const waitPromise = nodeA._waitIfPaused().then(() => { resumed = true; });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(resumed, false);
+    assert.equal(nodeA.resumeTransfer(), true);
+    await waitPromise;
+    assert.equal(resumed, true);
+    assert.equal(nodeA.isPaused(), false);
+
+    // 2. Send-to-All delivers to both paired peers
+    const portB = await nodeB.startServer({ bindHost: '127.0.0.1' });
+    const portC = await nodeC.startServer({ bindHost: '127.0.0.1' });
+    const ticketB = nodeB.createPairingTicket({ overrideHost: '127.0.0.1' });
+    const ticketC = nodeC.createPairingTicket({ overrideHost: '127.0.0.1' });
+    await nodeA.initiatePairing('127.0.0.1', portB, ticketB.token);
+    await nodeA.initiatePairing('127.0.0.1', portC, ticketC.token);
+
+    const outcomes = await nodeA.sendToMultiplePeers(
+      [
+        { peerId: nodeB.droprId, overrideHost: '127.0.0.1', overridePort: portB },
+        { peerId: nodeC.droprId, overrideHost: '127.0.0.1', overridePort: portC },
+      ],
+      [clipFile]
+    );
+    assert.equal(outcomes.length, 2);
+    assert.equal(outcomes.every((o) => o.ok), true);
+    assert.equal(nodeB.getHistory().length, 1);
+    assert.equal(nodeC.getHistory().length, 1);
+  } finally {
+    await nodeA.stopServer();
+    await nodeB.stopServer();
+    await nodeC.stopServer();
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });

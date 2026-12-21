@@ -122,6 +122,26 @@ class DroprViewModel(
     private var scanTimerJob: Job? = null
     private var directTargetWatchJob: Job? = null
     private var pendingDirectTargetId: String? = null
+    private val knownDiscoveredIds = mutableSetOf<String>()
+
+    init {
+        viewModelScope.launch {
+            var initialized = false
+            discoveredDevices.collect { devices ->
+                val currentIds = devices.map { it.droprId }.toSet()
+                if (initialized) {
+                    val hasNew = currentIds.any { it !in knownDiscoveredIds }
+                    if (hasNew) {
+                        app.haptics.deviceFound(preferences.value.hapticsEnabled)
+                    }
+                } else {
+                    initialized = true
+                }
+                knownDiscoveredIds.clear()
+                knownDiscoveredIds.addAll(currentIds)
+            }
+        }
+    }
 
     fun refreshWifiStatus() {
         _isWifiConnected.value = app.wifiWatcher.isWifiConnected()
@@ -151,10 +171,11 @@ class DroprViewModel(
 
     fun toggleDroprPower() {
         val nowAwake = app.powerController.toggle()
-        app.haptics.click(preferences.value.hapticsEnabled)
         if (nowAwake) {
+            app.haptics.wakePulse(preferences.value.hapticsEnabled)
             ensureForegroundNetworkServices()
         } else {
+            app.haptics.tick(preferences.value.hapticsEnabled)
             scanTimerJob?.cancel()
             directTargetWatchJob?.cancel()
             directTargetWatchJob = null
@@ -163,6 +184,7 @@ class DroprViewModel(
     }
 
     fun openQrScanner() {
+        app.haptics.tick(preferences.value.hapticsEnabled)
         _showPairingSheet.value = false
         _showQrScanner.value = true
     }
@@ -337,12 +359,35 @@ class DroprViewModel(
         app.nsdManager.stopDiscovery()
         val items = _pendingShareItems.value
         if (items.isEmpty()) return
-        app.haptics.click(preferences.value.hapticsEnabled)
+        app.haptics.nfcBump(preferences.value.hapticsEnabled)
         app.p2pEngine.sendItemsToDevice(device, items)
     }
 
+    /** Broadcasts pending items sequentially to multiple paired devices (Send-to-All / Room Mode). */
+    fun sendItemsToAll(devices: List<DiscoveredDevice>) {
+        val pairedIds = pairedDevices.value.map { it.droprId }.toSet()
+        val targets = devices.filter { it.droprId in pairedIds }
+        val items = _pendingShareItems.value
+        if (targets.isEmpty() || items.isEmpty()) return
+        scanTimerJob?.cancel()
+        directTargetWatchJob?.cancel()
+        directTargetWatchJob = null
+        pendingDirectTargetId = null
+        app.nsdManager.stopDiscovery()
+        app.haptics.sendAllBurst(preferences.value.hapticsEnabled)
+        app.p2pEngine.sendItemsToMultipleDevices(targets, items)
+    }
+
+    fun triggerNfcBump() {
+        app.haptics.nfcBump(preferences.value.hapticsEnabled)
+    }
+
+    fun triggerErrorHaptic() {
+        app.haptics.error(preferences.value.hapticsEnabled)
+    }
+
     fun pairNearbyDevice(device: DiscoveredDevice) {
-        app.haptics.click(preferences.value.hapticsEnabled)
+        app.haptics.nfcBump(preferences.value.hapticsEnabled)
         val token = TransferCrypto.generateOneTimeToken().take(12)
         app.p2pEngine.initiatePairing(device.host, device.port, token)
     }
@@ -358,11 +403,13 @@ class DroprViewModel(
                 val t = parsed.ticket
                 val host = t.host?.trim()?.takeIf { it.isNotEmpty() } ?: return onInvalid()
                 val port = t.port?.takeIf { it in 1..65535 } ?: return onInvalid()
+                app.haptics.nfcBump(preferences.value.hapticsEnabled)
                 app.p2pEngine.initiatePairing(host, port, t.token)
             }
             is com.example.core.pairing.ParsedDroprTicket.Hotspot -> {
                 val t = parsed.ticket
                 if (t.port !in 1..65535) return onInvalid()
+                app.haptics.nfcBump(preferences.value.hapticsEnabled)
                 app.hotspotManager.connectToHostHotspot(
                     ticket = t,
                     onConnected = {
@@ -561,11 +608,15 @@ class DroprViewModel(
     }
 
     fun openPairingSheet() {
+        app.haptics.nfcBump(preferences.value.hapticsEnabled)
         _showPairingSheet.value = true
-        refreshPairingTicket()
+        refreshPairingTicket(withHaptic = false)
     }
 
-    fun refreshPairingTicket() {
+    fun refreshPairingTicket(withHaptic: Boolean = true) {
+        if (withHaptic) {
+            app.haptics.tick(preferences.value.hapticsEnabled)
+        }
         viewModelScope.launch {
             val (port, ip) = withContext(Dispatchers.IO) {
                 app.p2pEngine.startServer() to LocalIpResolver.findLocalWifiIpv4()
@@ -588,6 +639,7 @@ class DroprViewModel(
     }
 
     fun startOfflineHotspot() {
+        app.haptics.nfcBump(preferences.value.hapticsEnabled)
         viewModelScope.launch {
             val port = withContext(Dispatchers.IO) { app.p2pEngine.startServer() } ?: return@launch
             val token = TransferCrypto.generateOneTimeToken().take(12)
@@ -607,6 +659,7 @@ class DroprViewModel(
         val cleanHost = host.trim()
         val cleanToken = token.trim()
         if (cleanHost.isEmpty() || cleanToken.isEmpty() || port !in 1..65535) return
+        app.haptics.nfcBump(preferences.value.hapticsEnabled)
         app.p2pEngine.initiatePairing(cleanHost, port, cleanToken)
     }
 
